@@ -111,7 +111,7 @@ data class ModelsUiState(
 
 data class MainUiState(
     val isInitializing: Boolean = true,
-    val initStatus: String = "Preparing TinyASR offline engine…",
+    val initStatus: String = "正在准备 TinyASR 离线引擎…",
     val engineVersion: Int = 0,
     val bigCoreCount: Int = 0,
     val activeThreads: Int = 1,
@@ -164,7 +164,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             repository.ensureCoreModelsExtracted { msg ->
                 _uiState.update { it.copy(initStatus = msg) }
             }
-            _uiState.update { it.copy(initStatus = "Loading native INT4 Zipformer engine…") }
+            _uiState.update { it.copy(initStatus = "正在加载原生 INT4 Zipformer 引擎…") }
             val settings = _uiState.value.settings
             engine.initialize(settings)
             val defaultPack = ModelCatalog.packs.first { it.id == ModelCatalog.DEFAULT_PACK_ID }
@@ -188,7 +188,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             _uiState.update {
                 it.copy(
                     isInitializing = false,
-                    errorBanner = "Initialization failed: ${e.message}"
+                    errorBanner = "初始化失败：${e.message}"
                 )
             }
         }
@@ -353,7 +353,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                         elapsedSec = 0f,
                         avgPushMs = 0f,
                         activeSessionLang = if (autoDetect) null else initialLive.selectedLangCode,
-                        lidDetectedNote = if (autoDetect) "Listening to detect language…" else null,
+                        lidDetectedNote = if (autoDetect) "正在聆听并检测语言…" else null,
                         lastSavedNoteId = null
                     ),
                     errorBanner = null
@@ -397,13 +397,13 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                                 val p = ModelCatalog.packForLanguage(code, installedIds)
                                     ?: ModelCatalog.packs.first { it.id == ModelCatalog.DEFAULT_PACK_ID }
                                 val pct = (prob * 100f).toInt()
-                                Triple(p, code, "TinyLID: ${ModelCatalog.languageName(code)} ($pct%)")
+                                Triple(p, code, "TinyLID：${ModelCatalog.languageName(code)}（$pct%）")
                             } else {
                                 val fallbackPack = ModelCatalog.packs.first { it.id == initialLive.selectedPackId }
                                 Triple(
                                     fallbackPack,
                                     initialLive.selectedLangCode,
-                                    "Using ${ModelCatalog.languageName(initialLive.selectedLangCode)}"
+                                    "使用 ${ModelCatalog.languageName(initialLive.selectedLangCode)}"
                                 )
                             }
 
@@ -482,7 +482,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                             it.copy(
                                 notes = it.notes.copy(notes = allNotes),
                                 live = it.live.copy(lastSavedNoteId = saved.id),
-                                snackbarMessage = "Voice note saved"
+                                snackbarMessage = "语音笔记已保存"
                             )
                         }
                     }
@@ -497,7 +497,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                     engine.cancelLiveSession()
                 }
                 _uiState.update {
-                    it.copy(errorBanner = e.message ?: "Live recording failed")
+                    it.copy(errorBanner = e.message ?: "实时录音失败")
                 }
             } finally {
                 liveKeepRecording.set(false)
@@ -581,7 +581,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             notesRepository.updateTitle(note, newTitle)
             val all = notesRepository.loadAll()
             _uiState.update { it.copy(notes = it.notes.copy(notes = all)) }
-            showMessage("Title updated")
+            showMessage("标题已更新")
         }
     }
 
@@ -600,14 +600,14 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                     )
                 )
             }
-            showMessage("Note deleted")
+            showMessage("笔记已删除")
         }
     }
 
     fun togglePlayNote(note: VoiceNote) {
         val path = note.audioFilePath
         if (path.isNullOrBlank() || !File(path).exists()) {
-            showMessage("No audio file saved for this note")
+            showMessage("这条笔记没有保存音频文件")
             return
         }
         val current = _uiState.value.notes
@@ -682,7 +682,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             }
             startPlaybackPolling()
         } catch (e: Exception) {
-            showMessage("Playback error: ${e.message}")
+            showMessage("播放失败：${e.message}")
             stopPlayback()
         }
     }
@@ -735,10 +735,10 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
 
     fun transcribeLastRecording() {
         if (!lastRecordingFile.exists()) {
-            showMessage("Record a voice note in the Live tab first.")
+            showMessage("请先在「录音」页录一条语音笔记。")
             return
         }
-        transcribeAudioUri(Uri.fromFile(lastRecordingFile), "Last Live Recording (WAV)")
+        transcribeAudioUri(Uri.fromFile(lastRecordingFile), "上次录音（WAV）")
     }
 
     fun transcribeAudioUri(uri: Uri, overrideName: String? = null) {
@@ -754,7 +754,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                 it.copy(
                     file = it.file.copy(
                         isTranscribing = true,
-                        statusText = "Decoding audio to 16 kHz mono…",
+                        statusText = "正在解码为 16 kHz 单声道…",
                         progress = 0f,
                         positionSec = 0f,
                         streamingWords = emptyList(),
@@ -766,7 +766,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
 
             try {
                 val pcm = AudioPipeline.decodeAudioToMono16k(appContext, uri)
-                require(pcm.isNotEmpty()) { "Audio file contains no samples." }
+                require(pcm.isNotEmpty()) { "音频文件中没有音频数据。" }
 
                 val installedIds = repository.installedPackIds()
                 var detectedByLid = false
@@ -776,7 +776,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
 
                 if (autoDetect) {
                     _uiState.update {
-                        it.copy(file = it.file.copy(statusText = "Detecting spoken language (TinyLID + VAD)…"))
+                        it.copy(file = it.file.copy(statusText = "正在检测语言（TinyLID + VAD）…"))
                     }
                     val candidates = ModelCatalog.packs
                         .filter { it.id in installedIds }
@@ -807,7 +807,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.update {
                     it.copy(
                         file = it.file.copy(
-                            statusText = "Running full-context Zipformer (${ModelCatalog.languageName(targetLang)}, beam=${settings.beamWidth})…"
+                            statusText = "正在运行全上下文 Zipformer（${ModelCatalog.languageName(targetLang)}，beam=${settings.beamWidth}）…"
                         )
                     )
                 }
@@ -855,7 +855,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                             progress = 1f,
                             result = benchmark
                         ),
-                        snackbarMessage = "Transcription saved to Notes"
+                        snackbarMessage = "转写结果已保存到笔记"
                     )
                 }
             } catch (ce: CancellationException) {
@@ -867,7 +867,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.update {
                     it.copy(
                         file = it.file.copy(isTranscribing = false, statusText = null),
-                        errorBanner = "File transcription failed: ${e.message}"
+                        errorBanner = "文件转写失败：${e.message}"
                     )
                 }
             }
@@ -949,7 +949,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.update {
                     it.copy(
                         lid = it.lid.copy(isRecording = false, isAnalyzing = false),
-                        errorBanner = "LID capture failed: ${e.message}"
+                        errorBanner = "语言检测采集失败：${e.message}"
                     )
                 }
             } finally {
@@ -975,7 +975,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.update {
                     it.copy(
                         lid = it.lid.copy(isAnalyzing = false),
-                        errorBanner = "LID decode failed: ${e.message}"
+                        errorBanner = "语言检测解码失败：${e.message}"
                     )
                 }
             }
@@ -1014,7 +1014,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             _uiState.update {
                 it.copy(
                     lid = it.lid.copy(isAnalyzing = false),
-                    errorBanner = "TinyLID error: ${e.message}"
+                    errorBanner = "TinyLID 错误：${e.message}"
                 )
             }
         }
@@ -1030,15 +1030,15 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             } ?: pack.languages.first()
             selectLiveLanguage(pack, matchedCode)
             selectTab(AppTab.Live)
-            showMessage("Switched to ${ModelCatalog.languageName(matchedCode)}")
+            showMessage("已切换到 ${ModelCatalog.languageName(matchedCode)}")
         } else {
             val availablePack = ModelCatalog.anyPackForLanguage(langCode)
             if (availablePack != null) {
                 selectTab(AppTab.Models)
                 updateModelSearch(ModelCatalog.languageName(langCode))
-                showMessage("Download \"${availablePack.displayName}\" to transcribe in ${ModelCatalog.languageName(langCode)}")
+                showMessage("请下载 ${availablePack.displayName} 以转写 ${ModelCatalog.languageName(langCode)}")
             } else {
-                showMessage("No ASR pack available yet for $langCode")
+                showMessage("还没有适用于 $langCode 的语音识别包")
             }
         }
     }
@@ -1066,10 +1066,10 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             }
             result.onSuccess {
                 refreshModelInventory()
-                showMessage("${pack.displayName} ready for offline use")
+                showMessage("${pack.displayName} 已可用于离线识别")
             }.onFailure { err ->
                 if (err !is CancellationException) {
-                    _uiState.update { it.copy(errorBanner = "Download failed: ${err.message}") }
+                    _uiState.update { it.copy(errorBanner = "下载失败：${err.message}") }
                 }
             }
         }
@@ -1090,14 +1090,14 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
         }
         if (repository.deletePack(pack)) {
             refreshModelInventory()
-            showMessage("Removed ${pack.displayName}")
+            showMessage("已移除 ${pack.displayName}")
         }
     }
 
     fun activateModelPack(pack: ModelPack) {
         selectLiveLanguage(pack, pack.languages.first())
         selectTab(AppTab.Live)
-        showMessage("Loaded ${pack.displayName}")
+        showMessage("已加载 ${pack.displayName}")
     }
 
     private fun refreshModelInventory() {
@@ -1132,7 +1132,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
-        return uri.lastPathSegment?.substringAfterLast('/') ?: "Audio File"
+        return uri.lastPathSegment?.substringAfterLast('/') ?: "音频文件"
     }
 
     override fun onCleared() {

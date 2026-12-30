@@ -257,7 +257,7 @@ fun MorphingRecordButton(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = if (isRecording) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                    contentDescription = if (isRecording) "Stop recording" else "Start recording",
+                    contentDescription = if (isRecording) "停止录音" else "开始录音",
                     tint = if (enabled) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(32.dp)
                 )
@@ -346,20 +346,20 @@ fun LanguagePickerSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Spoken Language",
+                    text = "识别语言",
                     style = MaterialTheme.typography.titleLarge
                 )
                 TextButton(onClick = {
                     onDismiss()
                     onOpenModelsTab()
                 }) {
-                    Text("Browse 75")
+                    Text("浏览 75 种")
                 }
             }
 
             ListItem(
-                headlineContent = { Text("Auto-detect (TinyLID)", fontWeight = FontWeight.Medium) },
-                supportingContent = { Text("Listens ~2s with Silero VAD to pick among installed packs") },
+                headlineContent = { Text("自动检测（TinyLID）", fontWeight = FontWeight.Medium) },
+                supportingContent = { Text("用 Silero VAD 听约 2 秒，在已安装语言包中自动判断") },
                 leadingContent = {
                     Box(
                         modifier = Modifier
@@ -379,7 +379,7 @@ fun LanguagePickerSheet(
                     if (autoDetectEnabled) {
                         Icon(
                             Icons.Rounded.Check,
-                            contentDescription = "Selected",
+                            contentDescription = "已选中",
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -413,7 +413,7 @@ fun LanguagePickerSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
-                        supportingContent = { Text("Code: $code") },
+                        supportingContent = { Text("代码：$code") },
                         leadingContent = {
                             Icon(
                                 Icons.Rounded.Translate,
@@ -426,7 +426,7 @@ fun LanguagePickerSheet(
                             if (isSelected) {
                                 Icon(
                                     Icons.Rounded.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = "已选中",
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -486,10 +486,10 @@ fun EngineSettingsSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Engine Settings", style = MaterialTheme.typography.titleLarge)
+                    Text("引擎设置", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "TinyASR v$engineVersion • $activeThreads thread(s)" +
-                            if (bigCoreCount > 0) " (pinned to $bigCoreCount big cores)" else "",
+                        text = "TinyASR v$engineVersion • $activeThreads 线程" +
+                            if (bigCoreCount > 0) "（绑定到 $bigCoreCount 个大核）" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -502,13 +502,13 @@ fun EngineSettingsSheet(
                     )
                     onDismiss()
                 }) {
-                    Text("Done")
+                    Text("完成")
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Second-Pass Decoder Beam", style = MaterialTheme.typography.labelLarge)
-                val beamOptions = listOf(1 to "Greedy (Fastest)", 4 to "Beam 4 (Best)")
+                Text("二次解码束宽", style = MaterialTheme.typography.labelLarge)
+                val beamOptions = listOf(1 to "贪心（最快）", 4 to "Beam 4（最佳）")
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     beamOptions.forEachIndexed { index, (beam, label) ->
                         SegmentedButton(
@@ -522,8 +522,8 @@ fun EngineSettingsSheet(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Inference Threads", style = MaterialTheme.typography.labelLarge)
-                val threadOptions = listOf(0 to "Auto", 1 to "1", 2 to "2", 4 to "4")
+                Text("推理线程数", style = MaterialTheme.typography.labelLarge)
+                val threadOptions = listOf(0 to "自动", 1 to "1", 2 to "2", 4 to "4")
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     threadOptions.forEachIndexed { index, (t, label) ->
                         SegmentedButton(
@@ -549,9 +549,9 @@ fun EngineSettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto Paragraphs (TinyPAR)", style = MaterialTheme.typography.bodyLarge)
+                            Text("自动分段（TinyPAR）", style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Inserts line & paragraph breaks via 700 KB TPAR4 model",
+                                "用 700 KB 的 TPAR4 模型自动插入换行与分段",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -575,9 +575,9 @@ fun EngineSettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Low-CPU Streaming", style = MaterialTheme.typography.bodyLarge)
+                            Text("低 CPU 流式识别", style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Reduces intermediate re-decode frequency on live mic",
+                                "降低实时录音时的中间重解码频率",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -595,19 +595,19 @@ fun EngineSettingsSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Context Biasing (Rare Words & Names)",
+                    "上下文偏置（生僻词与姓名）",
                     style = MaterialTheme.typography.labelLarge
                 )
                 Text(
-                    "Boost custom names, technical terms, or contact titles using TinyASR's BPE vocabulary biasing.",
+                    "利用 TinyASR 的 BPE 词表偏置，提高自定义姓名、专业术语或联系人名称的识别率。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Title / Contact (Highest priority)") },
-                    placeholder = { Text("e.g. Zipformer, Kotib, Pavel Durov") },
+                    label = { Text("标题 / 联系人（最高优先级）") },
+                    placeholder = { Text("例如 Zipformer、Kotib、Pavel Durov") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
@@ -615,8 +615,8 @@ fun EngineSettingsSheet(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description / Topic") },
-                    placeholder = { Text("e.g. Jetpack Compose, Silero VAD, TinyLID") },
+                    label = { Text("描述 / 主题") },
+                    placeholder = { Text("例如 Jetpack Compose、Silero VAD、TinyLID") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
@@ -624,7 +624,7 @@ fun EngineSettingsSheet(
                 OutlinedTextField(
                     value = caption,
                     onValueChange = { caption = it },
-                    label = { Text("Media Caption") },
+                    label = { Text("媒体说明") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
@@ -635,7 +635,7 @@ fun EngineSettingsSheet(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Biasing score: ${String.format(Locale.US, "%.1f", score)}",
+                        text = "偏置得分：${String.format(Locale.US, "%.1f", score)}",
                         style = MaterialTheme.typography.labelMedium
                     )
                     Slider(

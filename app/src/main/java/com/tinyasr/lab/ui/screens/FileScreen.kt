@@ -103,12 +103,12 @@ fun FileScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Transcribe Voice Notes & Audio",
+                            text = "转写语音笔记与音频",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Pick WAV, MP3, M4A, OGG, or FLAC — or share any voice message from Telegram / WhatsApp directly to TinyASR.",
+                            text = "支持 WAV、MP3、M4A、OGG、FLAC，也可从 Telegram / WhatsApp 等应用直接分享语音到 TinyASR。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -122,7 +122,7 @@ fun FileScreen(
                     FilterChip(
                         selected = fileState.autoDetectLanguage,
                         onClick = { onToggleAutoDetect(!fileState.autoDetectLanguage) },
-                        label = { Text("Auto-detect (TinyLID)") },
+                        label = { Text("自动检测（TinyLID）") },
                         leadingIcon = {
                             Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp))
                         }
@@ -130,7 +130,7 @@ fun FileScreen(
                     FilterChip(
                         selected = fileState.showTimestamps,
                         onClick = onToggleTimestamps,
-                        label = { Text("Timings") },
+                        label = { Text("时间戳") },
                         leadingIcon = {
                             Icon(Icons.Rounded.Schedule, null, Modifier.size(16.dp))
                         }
@@ -148,7 +148,7 @@ fun FileScreen(
                     ) {
                         Icon(Icons.Rounded.AudioFile, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Pick Audio")
+                        Text("选择音频")
                     }
 
                     FilledTonalButton(
@@ -158,7 +158,7 @@ fun FileScreen(
                     ) {
                         Icon(Icons.Rounded.History, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Last Recording")
+                        Text("上次录音")
                     }
                 }
             }
@@ -180,14 +180,14 @@ fun FileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = fileState.statusText ?: "Transcribing…",
+                            text = fileState.statusText ?: "转写中…",
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedButton(onClick = onCancel) {
                             Icon(Icons.Rounded.Close, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Cancel")
+                            Text("取消")
                         }
                     }
 
@@ -197,7 +197,7 @@ fun FileScreen(
                     )
 
                     Text(
-                        text = "${(fileState.progress * 100).toInt()}%  •  Decoded ${formatDuration(fileState.positionSec)}",
+                        text = "${(fileState.progress * 100).toInt()}%  •  已解码 ${formatDuration(fileState.positionSec)}",
                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -234,7 +234,7 @@ fun FileScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = String.format(Locale.US, "%.1f× realtime", res.realtimeFactor),
+                            text = String.format(Locale.US, "%.1f× 实时", res.realtimeFactor),
                             style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -244,10 +244,10 @@ fun FileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        StatTile("Audio", String.format(Locale.US, "%.1fs", res.audioDurationSec), Modifier.weight(1f))
-                        StatTile("Decode", String.format(Locale.US, "%.2fs", res.decodeTimeSec), Modifier.weight(1f))
-                        StatTile("Words", "${res.words.count { it.text.isNotBlank() }}", Modifier.weight(1f))
-                        StatTile("Beam", "${res.beamWidth}", Modifier.weight(1f))
+                        StatTile("音频", String.format(Locale.US, "%.1fs", res.audioDurationSec), Modifier.weight(1f))
+                        StatTile("解码", String.format(Locale.US, "%.2fs", res.decodeTimeSec), Modifier.weight(1f))
+                        StatTile("词数", "${res.words.count { it.text.isNotBlank() }}", Modifier.weight(1f))
+                        StatTile("束宽", "${res.beamWidth}", Modifier.weight(1f))
                     }
 
                     val langLine = buildString {
@@ -256,7 +256,7 @@ fun FileScreen(
                             append(" • TinyLID ${(res.lidConfidence * 100).toInt()}%")
                         }
                         if (res.paragraphingEnabled) append(" • TinyPAR")
-                        append(" • Saved to Notes")
+                        append(" • 已保存到笔记")
                     }
                     Text(
                         text = langLine,
@@ -286,7 +286,7 @@ fun FileScreen(
                         WordTimestampFlow(words = res.words)
                     } else {
                         Text(
-                            text = res.formattedText.ifBlank { "(No speech detected)" },
+                            text = res.formattedText.ifBlank { "（未检测到语音）" },
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = 18.sp,
                                 lineHeight = 27.sp
@@ -301,19 +301,19 @@ fun FileScreen(
                         FilledTonalButton(
                             onClick = {
                                 copyToClipboard(context, res.fileName, res.formattedText)
-                                onCopiedMessage("Transcript copied")
+                                onCopiedMessage("转写文本已复制")
                             },
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.ContentCopy, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Copy")
+                            Text("复制")
                         }
                         FilledTonalButton(
                             onClick = {
                                 val srt = AsrJsonParser.toSrt(res.words)
                                 copyToClipboard(context, "${res.fileName}.srt", srt)
-                                onCopiedMessage("SRT subtitles copied")
+                                onCopiedMessage("SRT 字幕已复制")
                             },
                             modifier = Modifier.weight(1f)
                         ) {

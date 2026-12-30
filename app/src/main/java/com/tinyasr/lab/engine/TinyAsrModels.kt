@@ -81,7 +81,7 @@ object ModelCatalog {
     const val VAD_FILE = "silero_vad.onnx"
     const val LID_FILE = "tinylid.bin"
     const val PARA_FILE = "tinypar.tpar"
-    const val DEFAULT_PACK_ID = "en-ru-uk"
+    const val DEFAULT_PACK_ID = "zh"
 
     val packs: List<ModelPack> = listOf(
         ModelPack(
@@ -90,8 +90,7 @@ object ModelCatalog {
             displayName = "English, Russian, Ukrainian",
             languages = listOf("en", "ru", "uk"),
             downloadSizeMiB = 31.9f,
-            hasEouHead = true,
-            bundled = true
+            hasEouHead = true
         ),
         ModelPack(
             id = "en-es-it-pt",
@@ -111,9 +110,10 @@ object ModelCatalog {
         ModelPack(
             id = "zh",
             fileName = "zh.tzf",
-            displayName = "Chinese (Simplified & Traditional)",
+            displayName = "中文（简体与繁体）",
             languages = listOf("zh-Hans", "zh-Hant"),
-            downloadSizeMiB = 35.5f
+            downloadSizeMiB = 35.5f,
+            bundled = true
         ),
         ModelPack(
             id = "ja",
@@ -355,9 +355,9 @@ object ModelCatalog {
         "en" to "English", "ru" to "Russian", "uk" to "Ukrainian",
         "es" to "Spanish", "it" to "Italian", "pt" to "Portuguese",
         "fr" to "French", "de" to "German",
-        "zh" to "Chinese", "zh-Hans" to "Chinese (Simplified)", "zh-Hant" to "Chinese (Traditional)",
+        "zh" to "中文", "zh-Hans" to "中文（简体）", "zh-Hant" to "中文（繁体）",
         "ja" to "Japanese", "ja-Hira" to "Japanese (Hiragana)", "ja-Kana" to "Japanese (Katakana)",
-        "ko" to "Korean", "yue" to "Cantonese",
+        "ko" to "Korean", "yue" to "粤语",
         "ar" to "Arabic (MSA)", "ar-EG" to "Arabic (Egyptian)", "ar-Levantine" to "Arabic (Levantine)",
         "ar-Gulf" to "Arabic (Gulf)", "ar-IQ" to "Arabic (Iraqi)", "ar-MA" to "Arabic (Moroccan)",
         "ar-DZ" to "Arabic (Algerian)", "ar-TN" to "Arabic (Tunisian)", "ar-LY" to "Arabic (Libyan)",

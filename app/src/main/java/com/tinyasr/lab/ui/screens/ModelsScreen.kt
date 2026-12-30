@@ -104,11 +104,11 @@ fun ModelsScreen(
                         )
                         Column {
                             Text(
-                                text = "Offline Engine & Models",
+                                text = "离线引擎与模型",
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "${models.installedPackIds.size} of ${ModelCatalog.packs.size} packs installed • ${formatBytes(models.totalStorageBytes)} on disk",
+                                text = "已安装 ${models.installedPackIds.size} / ${ModelCatalog.packs.size} 个语言包 • 磁盘占用 ${formatBytes(models.totalStorageBytes)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -132,12 +132,12 @@ fun ModelsScreen(
             OutlinedTextField(
                 value = models.searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text("Search 75 languages (e.g. Spanish, Arabic, ja)…") },
+                placeholder = { Text("搜索 75 种语言（如 西班牙语、阿拉伯语、ja）…") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (models.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                            Icon(Icons.Rounded.Close, contentDescription = "清除搜索")
                         }
                     }
                 },
@@ -222,7 +222,7 @@ private fun ModelPackCard(
                         if (isInstalled) {
                             Icon(
                                 Icons.Rounded.CheckCircle,
-                                contentDescription = "Installed",
+                                contentDescription = "已安装",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -230,9 +230,9 @@ private fun ModelPackCard(
                     }
                     val meta = buildString {
                         append(String.format(Locale.US, "%.1f MiB INT4", pack.downloadSizeMiB))
-                        if (pack.hasEouHead) append(" • EOU head")
-                        if (pack.bundled) append(" • Bundled offline")
-                        if (isActive) append(" • Loaded in RAM")
+                        if (pack.hasEouHead) append(" • 含句末检测头")
+                        if (pack.bundled) append(" • 已内置离线可用")
+                        if (isActive) append(" • 已加载到内存")
                     }
                     Text(
                         text = meta,
@@ -261,7 +261,7 @@ private fun ModelPackCard(
                 }
                 if (pack.languages.size > 8) {
                     Text(
-                        text = "+${pack.languages.size - 8} dialects",
+                        text = "+${pack.languages.size - 8} 种方言",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 3.dp)
@@ -281,13 +281,13 @@ private fun ModelPackCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (downloadProgress >= 0.91f) "Decompressing INT4 pack…"
-                            else "Downloading from Hugging Face (${(downloadProgress * 100).toInt()}%)",
+                            text = if (downloadProgress >= 0.91f) "正在解压 INT4 语言包…"
+                            else "正在从 Hugging Face 下载（${(downloadProgress * 100).toInt()}%）",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                         OutlinedButton(onClick = onCancel) {
-                            Text("Cancel")
+                            Text("取消")
                         }
                     }
                 }
@@ -303,11 +303,11 @@ private fun ModelPackCard(
                     ) {
                         Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (isActive) "Active Pack" else "Use Pack")
+                        Text(if (isActive) "当前使用" else "使用此包")
                     }
                     if (!pack.bundled) {
                         OutlinedButton(onClick = onDelete) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete pack", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "删除语言包", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -318,7 +318,7 @@ private fun ModelPackCard(
                 ) {
                     Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(String.format(Locale.US, "Download (%.1f MiB)", pack.downloadSizeMiB))
+                    Text(String.format(Locale.US, "下载（%.1f MiB）", pack.downloadSizeMiB))
                 }
             }
         }

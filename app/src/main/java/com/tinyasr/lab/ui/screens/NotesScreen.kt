@@ -112,12 +112,12 @@ fun NotesScreen(
         OutlinedTextField(
             value = notesState.searchQuery,
             onValueChange = onSearchChange,
-            placeholder = { Text("Search transcripts & voice notes…") },
+            placeholder = { Text("搜索转写文本与语音笔记…") },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 if (notesState.searchQuery.isNotEmpty()) {
                     IconButton(onClick = { onSearchChange("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                        Icon(Icons.Rounded.Close, contentDescription = "清除")
                     }
                 }
             },
@@ -153,14 +153,14 @@ fun NotesScreen(
                         )
                     }
                     Text(
-                        text = if (notesState.notes.isEmpty()) "No voice notes yet" else "No matching notes",
+                        text = if (notesState.notes.isEmpty()) "还没有语音笔记" else "没有匹配的笔记",
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
                         text = if (notesState.notes.isEmpty()) {
-                            "Every live recording and shared audio file is automatically saved here with tap-to-seek word playback and offline search."
+                            "每次录音和分享进来的音频都会自动保存到这里，支持点词跳转播放和离线搜索。"
                         } else {
-                            "Try another keyword or clear your search filter."
+                            "换个关键词，或者清除搜索条件。"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -171,7 +171,7 @@ fun NotesScreen(
                         FilledTonalButton(onClick = onGoRecord) {
                             Icon(Icons.Rounded.Mic, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Start Recording")
+                            Text("开始录音")
                         }
                     }
                 }
@@ -223,7 +223,7 @@ private fun VoiceNoteCard(
     onTogglePlay: () -> Unit
 ) {
     val dateStr = remember(note.createdAtMs) {
-        SimpleDateFormat("MMM d • HH:mm", Locale.getDefault()).format(Date(note.createdAtMs))
+        SimpleDateFormat("M月d日 HH:mm", Locale.getDefault()).format(Date(note.createdAtMs))
     }
 
     Surface(
@@ -308,7 +308,7 @@ private fun VoiceNoteCard(
                     ) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play"
+                            contentDescription = if (isPlaying) "暂停" else "播放"
                         )
                     }
                 }
@@ -324,7 +324,7 @@ private fun VoiceNoteCard(
                 )
             } else {
                 Text(
-                    text = "(No speech detected in audio)",
+                    text = "（音频中未检测到语音）",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -382,7 +382,7 @@ private fun NoteDetailSheet(
                         append(" • ")
                         append(formatDuration(note.audioDurationSec))
                         note.realtimeFactor?.let { rtf ->
-                            append(String.format(Locale.US, " • %.1f× RT", rtf))
+                            append(String.format(Locale.US, " • %.1f× 实时", rtf))
                         }
                     }
                     Text(
@@ -392,12 +392,12 @@ private fun NoteDetailSheet(
                     )
                 }
                 IconButton(onClick = { showRenameDialog = true }) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "Rename note")
+                    Icon(Icons.Rounded.Edit, contentDescription = "重命名笔记")
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete note",
+                        contentDescription = "删除笔记",
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -423,7 +423,7 @@ private fun NoteDetailSheet(
                         ) {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (isPlaying) "Pause" else "Play"
+                                contentDescription = if (isPlaying) "暂停" else "播放"
                             )
                         }
 
@@ -444,7 +444,7 @@ private fun NoteDetailSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "Tap any word to jump",
+                                    text = "点任意词可跳转播放",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -507,7 +507,7 @@ private fun NoteDetailSheet(
                     }
                 } else {
                     Text(
-                        text = note.formattedText.ifBlank { "(No speech detected)" },
+                        text = note.formattedText.ifBlank { "（未检测到语音）" },
                         style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 27.sp),
                         modifier = Modifier.padding(18.dp)
                     )
@@ -521,18 +521,18 @@ private fun NoteDetailSheet(
                 FilledTonalButton(
                     onClick = {
                         copyToClipboard(context, note.title, note.formattedText)
-                        onCopiedMessage("Text copied")
+                        onCopiedMessage("文本已复制")
                     },
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Rounded.ContentCopy, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Copy")
+                    Text("复制")
                 }
                 FilledTonalButton(
                     onClick = {
                         copyToClipboard(context, "${note.title}.srt", AsrJsonParser.toSrt(note.words))
-                        onCopiedMessage("SRT subtitles copied")
+                        onCopiedMessage("SRT 字幕已复制")
                     },
                     enabled = note.words.isNotEmpty(),
                     modifier = Modifier.weight(1f)
@@ -556,7 +556,7 @@ private fun NoteDetailSheet(
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename Note") },
+            title = { Text("重命名笔记") },
             text = {
                 OutlinedTextField(
                     value = draftTitle,
@@ -571,12 +571,12 @@ private fun NoteDetailSheet(
                     onRename(draftTitle)
                     showRenameDialog = false
                 }) {
-                    Text("Save")
+                    Text("保存")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = false }) {
-                    Text("Cancel")
+                    Text("取消")
                 }
             }
         )

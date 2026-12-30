@@ -112,7 +112,7 @@ fun LiveScreen(
                     enabled = !live.isRecording,
                     label = {
                         val label = if (live.autoDetectLanguage) {
-                            "Auto (TinyLID)"
+                            "自动（TinyLID）"
                         } else {
                             ModelCatalog.languageName(live.selectedLangCode)
                         }
@@ -137,7 +137,7 @@ fun LiveScreen(
                 FilterChip(
                     selected = live.showTimestamps,
                     onClick = onToggleTimestamps,
-                    label = { Text("Timings") },
+                    label = { Text("时间戳") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.Schedule,
@@ -151,7 +151,7 @@ fun LiveScreen(
             if (live.lastSavedNoteId != null && !live.isRecording && !live.isFinalizing) {
                 AssistChip(
                     onClick = { onOpenSavedNote(live.lastSavedNoteId) },
-                    label = { Text("Open Note") },
+                    label = { Text("打开笔记") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.BookmarkAdded,
@@ -168,7 +168,7 @@ fun LiveScreen(
             } else if (state.settings.contextBiasing.isActive) {
                 AssistChip(
                     onClick = onOpenSettings,
-                    label = { Text("Biasing") },
+                    label = { Text("偏置") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.Tune,
@@ -224,9 +224,9 @@ fun LiveScreen(
                                         )
                                 )
                                 val status = when {
-                                    live.isFinalizing -> "Finalizing & saving voice note…"
+                                    live.isFinalizing -> "正在收尾并保存语音笔记…"
                                     live.lidDetectedNote != null -> live.lidDetectedNote
-                                    else -> "Live • Beam ${state.settings.beamWidth} • ${state.activeThreads}T"
+                                    else -> "实时 • Beam ${state.settings.beamWidth} • ${state.activeThreads} 线程"
                                 }
                                 Text(
                                     text = status,
@@ -306,12 +306,12 @@ fun LiveScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Private Offline Recorder",
+                                    text = "私有离线录音机",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Speak naturally — live captions, punctuation, word timestamps, and auto-saved voice notes run 100% on-device.",
+                                    text = "自然说话即可：实时字幕、标点、逐词时间戳和自动保存语音笔记，全部在本机完成。",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -325,7 +325,7 @@ fun LiveScreen(
                                 if (!live.autoDetectLanguage) {
                                     AssistChip(
                                         onClick = onEnableAutoDetect,
-                                        label = { Text("Auto-detect language") },
+                                        label = { Text("自动检测语言") },
                                         leadingIcon = {
                                             Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp))
                                         }
@@ -333,7 +333,7 @@ fun LiveScreen(
                                 }
                                 AssistChip(
                                     onClick = onGoImport,
-                                    label = { Text("Transcribe audio file") },
+                                    label = { Text("转写音频文件") },
                                     leadingIcon = {
                                         Icon(Icons.Rounded.AudioFile, null, Modifier.size(16.dp))
                                     }
@@ -393,7 +393,7 @@ fun LiveScreen(
                                 )
                             } else {
                                 Text(
-                                    text = "Listening…",
+                                    text = "正在聆听…",
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontSize = 20.sp,
                                         fontStyle = FontStyle.Italic
@@ -458,7 +458,7 @@ fun LiveScreen(
                             onClick = onClear,
                             enabled = !live.isRecording && !live.isFinalizing && live.hasAnyText
                         ) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear")
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "清除")
                         }
                     }
 
@@ -484,20 +484,20 @@ fun LiveScreen(
                                         append(live.formattedPartial)
                                     }
                                 }
-                                copyToClipboard(context, "TinyASR Transcript", text)
-                                onCopiedMessage("Transcript copied")
+                                copyToClipboard(context, "TinyASR 转写文本", text)
+                                onCopiedMessage("转写文本已复制")
                             },
                             enabled = live.hasAnyText
                         ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy")
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "复制")
                         }
                         FilledTonalIconButton(
                             onClick = {
-                                shareText(context, "TinyASR Transcript", live.formattedCommitted)
+                                shareText(context, "TinyASR 转写文本", live.formattedCommitted)
                             },
                             enabled = live.formattedCommitted.isNotBlank()
                         ) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Share")
+                            Icon(Icons.Rounded.Share, contentDescription = "分享")
                         }
                     }
                 }

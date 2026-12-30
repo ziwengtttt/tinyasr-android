@@ -90,12 +90,12 @@ fun LidScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "TinyLID — 78-Language Detector",
+                            text = "TinyLID — 78 种语言检测器",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "4-bit Whisper-tiny (~3.9 MiB) + Silero VAD speech isolation running 100% offline.",
+                            text = "4-bit Whisper-tiny（约 3.9 MiB）+ Silero VAD 语音分离，100% 离线运行。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -106,7 +106,7 @@ fun LidScreen(
                     FilterChip(
                         selected = lid.exactMode,
                         onClick = { onToggleExactMode(!lid.exactMode) },
-                        label = { Text(if (lid.exactMode) "Exact 30s Pad" else "Fast Mode") },
+                        label = { Text(if (lid.exactMode) "精确 30 秒补齐" else "快速模式") },
                         leadingIcon = {
                             Icon(Icons.Rounded.PrecisionManufacturing, null, Modifier.size(16.dp))
                         }
@@ -114,7 +114,7 @@ fun LidScreen(
                     FilterChip(
                         selected = lid.restrictToInstalled,
                         onClick = { onToggleRestrict(!lid.restrictToInstalled) },
-                        label = { Text("Installed Only") },
+                        label = { Text("仅已安装") },
                         leadingIcon = {
                             Icon(Icons.Rounded.FilterList, null, Modifier.size(16.dp))
                         }
@@ -143,9 +143,9 @@ fun LidScreen(
                         )
                         Text(
                             text = if (lid.isRecording) {
-                                String.format(Locale.US, "Listening %.1fs / 10s", lid.recordedSec)
+                                String.format(Locale.US, "正在聆听 %.1fs / 10s", lid.recordedSec)
                             } else {
-                                "Tap & speak 3–5s"
+                                "点击并说 3–5 秒"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -158,7 +158,7 @@ fun LidScreen(
                     ) {
                         Icon(Icons.Rounded.AudioFile, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Analyze File")
+                        Text("分析文件")
                     }
                 }
             }
@@ -174,7 +174,7 @@ fun LidScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Running Silero VAD + TinyLID…", style = MaterialTheme.typography.labelLarge)
+                    Text("正在运行 Silero VAD + TinyLID…", style = MaterialTheme.typography.labelLarge)
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -206,7 +206,7 @@ fun LidScreen(
                                 Text(
                                     text = String.format(
                                         Locale.US,
-                                        "VAD kept %.1fs speech of %.1fs • %d ms",
+                                        "VAD 保留 %.1fs 语音（共 %.1fs）• %d ms",
                                         res.speechAudioSec,
                                         res.totalAudioSec,
                                         res.inferenceMs
@@ -230,7 +230,7 @@ fun LidScreen(
                                 onClick = { onUseDetectedLanguage(top.code) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Record in ${top.displayName}")
+                                Text("用 ${top.displayName} 录音")
                                 Spacer(Modifier.width(8.dp))
                                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(18.dp))
                             }

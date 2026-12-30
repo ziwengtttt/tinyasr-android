@@ -39,8 +39,8 @@ fun ToolsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         val options = listOf(
-            ToolsSubTab.File to "Audio File",
-            ToolsSubTab.Detect to "Language ID (78)"
+            ToolsSubTab.File to "音频文件",
+            ToolsSubTab.Detect to "语言识别（78）"
         )
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier

@@ -44,7 +44,7 @@ class ModelRepository(private val context: Context) {
             "Silero VAD" to ModelCatalog.VAD_FILE,
             "TinyLID (78 languages)" to ModelCatalog.LID_FILE,
             "TinyPAR (paragraphing)" to ModelCatalog.PARA_FILE,
-            "English / Russian / Ukrainian" to "en-ru-uk.tzf"
+            "中文" to "zh.tzf"
         )
         for ((label, outName) in bundledItems) {
             val dest = File(modelsDir, outName)

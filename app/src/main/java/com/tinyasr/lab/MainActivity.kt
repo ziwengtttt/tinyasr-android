@@ -124,7 +124,7 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
         if (granted) {
             pendingMicAction?.invoke()
         } else {
-            viewModel.showMessage("Microphone permission is required for recording")
+            viewModel.showMessage("录音需要麦克风权限")
         }
         pendingMicAction = null
     }
@@ -170,9 +170,9 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                 title = {
                     val headerTitle = when (state.currentTab) {
                         AppTab.Live -> "TinyASR"
-                        AppTab.Notes -> "Voice Notes"
-                        AppTab.Tools -> "Import & Detect"
-                        AppTab.Models -> "Offline Models"
+                        AppTab.Notes -> "语音笔记"
+                        AppTab.Tools -> "导入与识别"
+                        AppTab.Models -> "离线模型"
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -198,7 +198,7 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                                         .background(MaterialTheme.colorScheme.primary)
                                 )
                                 Text(
-                                    text = "On-Device",
+                                    text = "本地离线",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -208,7 +208,7 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                 },
                 actions = {
                     IconButton(onClick = { showSettingsSheet = true }) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Engine settings")
+                        Icon(Icons.Rounded.Tune, contentDescription = "引擎设置")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -221,8 +221,8 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                 NavigationBarItem(
                     selected = state.currentTab == AppTab.Live,
                     onClick = { viewModel.selectTab(AppTab.Live) },
-                    icon = { Icon(Icons.Rounded.Mic, contentDescription = "Record") },
-                    label = { Text("Record") }
+                    icon = { Icon(Icons.Rounded.Mic, contentDescription = "录音") },
+                    label = { Text("录音") }
                 )
                 NavigationBarItem(
                     selected = state.currentTab == AppTab.Notes,
@@ -235,22 +235,22 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                                 }
                             }
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.Notes, contentDescription = "Notes")
+                            Icon(Icons.AutoMirrored.Rounded.Notes, contentDescription = "笔记")
                         }
                     },
-                    label = { Text("Notes") }
+                    label = { Text("笔记") }
                 )
                 NavigationBarItem(
                     selected = state.currentTab == AppTab.Tools,
                     onClick = { viewModel.selectTab(AppTab.Tools) },
-                    icon = { Icon(Icons.Rounded.AudioFile, contentDescription = "Import") },
-                    label = { Text("Import") }
+                    icon = { Icon(Icons.Rounded.AudioFile, contentDescription = "导入") },
+                    label = { Text("导入") }
                 )
                 NavigationBarItem(
                     selected = state.currentTab == AppTab.Models,
                     onClick = { viewModel.selectTab(AppTab.Models) },
-                    icon = { Icon(Icons.Rounded.CloudDone, contentDescription = "Models") },
-                    label = { Text("Models") }
+                    icon = { Icon(Icons.Rounded.CloudDone, contentDescription = "模型") },
+                    label = { Text("模型") }
                 )
             }
         },
@@ -277,7 +277,7 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Unpacking bundled INT4 Zipformer, Silero VAD, TinyLID & TinyPAR",
+                        text = "正在解包内置 INT4 Zipformer、Silero VAD、TinyLID 与 TinyPAR…",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -308,7 +308,7 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                                 ) {
                                     Icon(
                                         Icons.Rounded.Close,
-                                        contentDescription = "Dismiss",
+                                        contentDescription = "关闭",
                                         tint = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                 }
