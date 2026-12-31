@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -52,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +82,8 @@ import com.tinyasr.lab.ui.components.shareText
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private data class WordGroup(val start: Int, val end: Int, val isMatch: Boolean)
 
 @Composable
 fun NotesScreen(
@@ -101,6 +108,29 @@ fun NotesScreen(
                 note.formattedText.contains(q, ignoreCase = true) ||
                 ModelCatalog.languageName(note.languageCode).contains(q, ignoreCase = true)
         }
+    }
+
+    val opened = notesState.openedNote
+    if (opened != null) {
+        NoteDetailScreen(
+            note = opened,
+            searchQuery = notesState.searchQuery,
+            isPlaying = notesState.playingNoteId == opened.id && notesState.isPlaying,
+            playbackPosSec = if (notesState.playingNoteId == opened.id) notesState.playbackPositionSec else 0f,
+            playbackDurationSec = if (notesState.playingNoteId == opened.id && notesState.playbackDurationSec > 0f) {
+                notesState.playbackDurationSec
+            } else {
+                opened.audioDurationSec
+            },
+            onTogglePlay = { onTogglePlay(opened) },
+            onSeek = { sec -> onSeekNote(opened, sec) },
+            onRename = { newTitle -> onRenameNote(opened, newTitle) },
+            onDelete = { onDeleteNote(opened.id) },
+            onCopiedMessage = onCopiedMessage,
+            onBack = onCloseNote,
+            modifier = modifier
+        )
+        return
     }
 
     Column(
@@ -193,26 +223,6 @@ fun NotesScreen(
                 }
             }
         }
-    }
-
-    notesState.openedNote?.let { opened ->
-        NoteDetailSheet(
-            note = opened,
-            searchQuery = notesState.searchQuery,
-            isPlaying = notesState.playingNoteId == opened.id && notesState.isPlaying,
-            playbackPosSec = if (notesState.playingNoteId == opened.id) notesState.playbackPositionSec else 0f,
-            playbackDurationSec = if (notesState.playingNoteId == opened.id && notesState.playbackDurationSec > 0f) {
-                notesState.playbackDurationSec
-            } else {
-                opened.audioDurationSec
-            },
-            onTogglePlay = { onTogglePlay(opened) },
-            onSeek = { sec -> onSeekNote(opened, sec) },
-            onRename = { newTitle -> onRenameNote(opened, newTitle) },
-            onDelete = { onDeleteNote(opened.id) },
-            onCopiedMessage = onCopiedMessage,
-            onDismiss = onCloseNote
-        )
     }
 }
 
@@ -336,7 +346,7 @@ private fun VoiceNoteCard(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun NoteDetailSheet(
+private fun NoteDetailScreen(
     note: VoiceNote,
     searchQuery: String,
     isPlaying: Boolean,
@@ -347,18 +357,19 @@ private fun NoteDetailSheet(
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
     onCopiedMessage: (String) -> Unit,
-    onDismiss: () -> Unit
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showRenameDialog by remember { mutableStateOf(false) }
     var draftTitle by remember(note.title) { mutableStateOf(note.title) }
 
     val query = searchQuery.trim()
-    val wordMatches = remember(note.words, query) {
+    val matchInfo = remember(note.words, query) {
         val normalized = query.filterNot { it.isWhitespace() }.lowercase()
-        val result = ArrayList<Int>()
+        val starts = ArrayList<Int>()
+        val covered = HashSet<Int>()
         if (normalized.isNotEmpty()) {
             val text = StringBuilder()
             val owners = ArrayList<Int>()
@@ -373,37 +384,74 @@ private fun NoteDetailSheet(
             while (from <= haystack.length - normalized.length) {
                 val pos = haystack.indexOf(normalized, from)
                 if (pos < 0) break
-                val wordIndex = owners.getOrNull(pos)
-                if (wordIndex != null && (result.isEmpty() || result.last() != wordIndex)) {
-                    result.add(wordIndex)
+                val startWord = owners.getOrNull(pos)
+                val endWord = owners.getOrNull(pos + normalized.length - 1)
+                if (startWord != null && endWord != null && startWord <= endWord) {
+                    if (starts.isEmpty() || starts.last() != startWord) starts.add(startWord)
+                    for (index in startWord..endWord) covered.add(index)
                 }
                 from = pos + 1
             }
         }
-        result
+        starts to covered
     }
+    val wordMatches = matchInfo.first
+    val matchedWords = matchInfo.second
     var matchIndex by remember(note.id, query, wordMatches) { mutableStateOf(-1) }
-    val matchedWords = remember(wordMatches) { wordMatches.toSet() }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 14.dp),
+    val wordGroups = remember(note.words, matchedWords) {
+        val groups = ArrayList<WordGroup>()
+        var i = 0
+        while (i < note.words.size) {
+            if (note.words[i].text.contains('\n')) {
+                groups.add(WordGroup(i, i, false))
+                i++
+            } else if (i in matchedWords) {
+                var j = i
+                while (j + 1 < note.words.size && (j + 1) in matchedWords &&
+                    !note.words[j + 1].text.contains('\n')) {
+                    j++
+                }
+                groups.add(WordGroup(i, j, true))
+                i = j + 1
+            } else {
+                groups.add(WordGroup(i, i, false))
+                i++
+            }
+        }
+        groups
+    }
+    val matchGroupRequesters = remember(wordGroups) {
+        wordGroups.filter { it.isMatch }.associate { it.start to BringIntoViewRequester() }
+    }
+
+    LaunchedEffect(matchIndex) {
+        if (matchIndex in wordMatches.indices) {
+            val startWord = wordMatches[matchIndex]
+            val group = wordGroups.firstOrNull { startWord in it.start..it.end }
+            group?.let { matchGroupRequesters[it.start]?.bringIntoView() }
+        }
+    }
+
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
+            stickyHeader(key = "note_header") {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Rounded.ArrowBack, contentDescription = "返回", modifier = Modifier.size(20.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = note.title,
@@ -542,7 +590,12 @@ private fun NoteDetailSheet(
                 }
             }
 
+                    }
+                }
+            }
+
             // Synchronized Tap-to-Seek Interactive Transcript
+            item(key = "transcript") {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -556,41 +609,63 @@ private fun NoteDetailSheet(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        note.words.forEachIndexed { index, w ->
-                            if (w.text.contains('\n')) {
+                        wordGroups.forEach { group ->
+                            if (group.start == group.end &&
+                                note.words[group.start].text.contains('\n')) {
                                 Spacer(modifier = Modifier.fillMaxWidth().height(6.dp))
-                            } else if (w.text.isNotBlank()) {
-                                val isCurrent = playbackPosSec > 0f &&
-                                    playbackPosSec >= w.start - 0.05f &&
-                                    playbackPosSec <= w.end + 0.15f
-                                val isMatch = index in matchedWords
-                                val isActiveMatch = matchIndex in wordMatches.indices &&
-                                    wordMatches[matchIndex] == index
-                                val highlighted = isCurrent || isActiveMatch
-                                Surface(
-                                    shape = RoundedCornerShape(5.dp),
-                                    color = when {
-                                        highlighted -> MaterialTheme.colorScheme.primaryContainer
-                                        isMatch -> MaterialTheme.colorScheme.secondaryContainer
-                                        else -> MaterialTheme.colorScheme.surfaceContainerLowest
-                                    },
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(5.dp))
-                                        .clickable {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            if (isMatch) matchIndex = wordMatches.indexOf(index)
-                                            onSeek(w.start)
+                            } else {
+                                val isActiveMatch = group.isMatch &&
+                                    matchIndex in wordMatches.indices &&
+                                    wordMatches[matchIndex] in group.start..group.end
+                                val isCurrent = !group.isMatch && playbackPosSec > 0f &&
+                                    (group.start..group.end).any { index ->
+                                        val w = note.words[index]
+                                        playbackPosSec >= w.start - 0.05f &&
+                                            playbackPosSec <= w.end + 0.15f
+                                    }
+                                val background = when {
+                                    group.isMatch && isActiveMatch -> Color(0xFFC62828)
+                                    group.isMatch -> Color(0xFFE53935)
+                                    isCurrent -> Color(0xFF1E88E5)
+                                    else -> MaterialTheme.colorScheme.surfaceContainerLowest
+                                }
+                                val foreground = if (group.isMatch || isCurrent) Color.White
+                                else MaterialTheme.colorScheme.onSurface
+                                val requester = matchGroupRequesters[group.start]
+                                val groupModifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .then(
+                                        if (requester != null) Modifier.bringIntoViewRequester(requester)
+                                        else Modifier
+                                    )
+                                    .clickable {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (group.isMatch) {
+                                            val found = wordMatches.indexOfFirst {
+                                                it in group.start..group.end
+                                            }
+                                            if (found >= 0) matchIndex = found
                                         }
+                                        onSeek(note.words[group.start].start)
+                                    }
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = background,
+                                    modifier = groupModifier
                                 ) {
                                     Text(
-                                        text = w.text,
+                                        text = buildString {
+                                            for (index in group.start..group.end) {
+                                                append(note.words[index].text)
+                                            }
+                                        },
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             fontSize = 14.sp,
                                             lineHeight = 19.sp,
-                                            fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal
+                                            fontWeight = if (group.isMatch || isCurrent) FontWeight.SemiBold
+                                            else FontWeight.Normal
                                         ),
-                                        color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurface,
+                                        color = foreground,
                                         modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp)
                                     )
                                 }
@@ -604,8 +679,10 @@ private fun NoteDetailSheet(
                         modifier = Modifier.padding(10.dp)
                     )
                 }
+                }
             }
 
+            item(key = "actions") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -643,9 +720,9 @@ private fun NoteDetailSheet(
                 ) {
                     Icon(Icons.Rounded.Share, null, Modifier.size(16.dp))
                 }
+                }
             }
         }
-    }
 
     if (showRenameDialog) {
         AlertDialog(
