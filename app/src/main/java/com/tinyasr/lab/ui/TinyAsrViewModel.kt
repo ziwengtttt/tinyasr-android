@@ -782,6 +782,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             try {
                 val pcm = AudioPipeline.decodeAudioToMono16k(appContext, uri)
                 require(pcm.isNotEmpty()) { "音频文件中没有音频数据。" }
+                val sourceTimestampMs = sourceTimestampForUri(uri)
 
                 val installedIds = repository.installedPackIds()
                 var detectedByLid = false
