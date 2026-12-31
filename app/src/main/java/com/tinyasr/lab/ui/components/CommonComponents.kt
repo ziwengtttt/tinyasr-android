@@ -516,11 +516,13 @@ fun EngineSettingsSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("推理线程数", style = MaterialTheme.typography.labelLarge)
-                val threadOptions = listOf(0 to "自动", 1 to "1", 2 to "2", 4 to "4")
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    threadOptions.forEachIndexed { index, (t, label) ->
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index, threadOptions.size),
+                val threadOptions = listOf(0 to "自动", 2 to "2", 4 to "4", 6 to "6", 8 to "8")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    threadOptions.forEach { (t, label) ->
+                        FilterChip(
                             selected = settings.threadCount == t,
                             onClick = { onUpdateSettings(settings.copy(threadCount = t)) },
                             label = { Text(label) }

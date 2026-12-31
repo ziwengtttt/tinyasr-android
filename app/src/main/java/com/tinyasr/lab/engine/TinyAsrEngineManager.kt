@@ -282,8 +282,8 @@ class TinyAsrEngineManager(private val repository: ModelRepository) {
 
     private fun resolveThreads(requested: Int): Int {
         if (requested > 0) return requested.coerceIn(1, 8)
-        if (bigCoreCount > 0) return bigCoreCount.coerceIn(1, 4)
-        return (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        if (bigCoreCount > 0) return bigCoreCount.coerceIn(1, 8)
+        return Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
     }
 
     fun release() {
