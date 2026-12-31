@@ -3,6 +3,7 @@ package com.tinyasr.lab.ui
 import android.app.Application
 import android.media.MediaPlayer
 import android.net.Uri
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -74,7 +75,8 @@ data class NotesUiState(
     val playingNoteId: String? = null,
     val isPlaying: Boolean = false,
     val playbackPositionSec: Float = 0f,
-    val playbackDurationSec: Float = 0f
+    val playbackDurationSec: Float = 0f,
+    val sortByOriginalTime: Boolean = false
 ) {
     val openedNote: VoiceNote?
         get() = notes.firstOrNull { it.id == openedNoteId }
@@ -569,6 +571,12 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(notes = it.notes.copy(searchQuery = query)) }
     }
 
+    fun toggleNotesSort() {
+        _uiState.update {
+            it.copy(notes = it.notes.copy(sortByOriginalTime = !it.notes.sortByOriginalTime))
+        }
+    }
+
     fun openNote(noteId: String) {
         _uiState.update {
             it.copy(
@@ -849,7 +857,8 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                     sourceFileName = benchmark.fileName,
                     realtimeFactor = benchmark.realtimeFactor,
                     beamWidth = benchmark.beamWidth,
-                    words = benchmark.words
+                    words = benchmark.words,
+                    sourceTimestampMs = sourceTimestampMs
                 )
                 val allNotes = notesRepository.loadAll()
 
@@ -1121,6 +1130,44 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             offset += c.size
         }
         return out
+    }
+
+    private fun sourceTimestampForUri(uri: Uri): Long? {
+        return try {
+            when (uri.scheme) {
+                "file" -> uri.path?.let { path ->
+                    File(path).lastModified().takeIf { it > 0L }
+                }
+                "content" -> {
+                    var value: Long? = null
+                    appContext.contentResolver.query(
+                        uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val idx = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+                            if (idx >= 0 && !cursor.isNull(idx)) {
+                                val raw = cursor.getLong(idx)
+                                value = if (raw in 1..100_000_000_000L) raw * 1000 else raw
+                            }
+                        }
+                    }
+                    if (value == null) {
+                        val name = resolveDisplayName(uri)
+                        val match = Regex("(20\\d{12})").find(name)
+                        if (match != null) {
+                            value = runCatching {
+                                java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US)
+                                    .parse(match.groupValues[1])?.time
+                            }.getOrNull()
+                        }
+                    }
+                    value
+                }
+                else -> null
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun resolveDisplayName(uri: Uri): String {

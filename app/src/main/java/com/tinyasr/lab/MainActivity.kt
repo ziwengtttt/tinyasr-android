@@ -335,6 +335,7 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                                 onSeekNote = { note, sec -> viewModel.seekNoteTo(note, sec) },
                                 onRenameNote = viewModel::renameNote,
                                 onDeleteNote = viewModel::deleteNote,
+                                onToggleSort = viewModel::toggleNotesSort,
                                 onGoRecord = { viewModel.selectTab(AppTab.Live) },
                                 onCopiedMessage = viewModel::showMessage
                             )

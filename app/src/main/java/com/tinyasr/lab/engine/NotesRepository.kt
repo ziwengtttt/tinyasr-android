@@ -23,7 +23,8 @@ data class VoiceNote(
     val beamWidth: Int = 4,
     val formattedText: String,
     val words: List<WordToken>,
-    val audioFilePath: String? = null
+    val audioFilePath: String? = null,
+    val sourceTimestampMs: Long = createdAtMs
 )
 
 class NotesRepository(context: Context) {
@@ -47,7 +48,8 @@ class NotesRepository(context: Context) {
         realtimeFactor: Float? = null,
         beamWidth: Int = 4,
         words: List<WordToken>,
-        customTitle: String? = null
+        customTitle: String? = null,
+        sourceTimestampMs: Long? = null
     ): VoiceNote = withContext(Dispatchers.IO) {
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
@@ -77,7 +79,8 @@ class NotesRepository(context: Context) {
             beamWidth = beamWidth,
             formattedText = formattedText,
             words = words,
-            audioFilePath = audioFile?.absolutePath
+            audioFilePath = audioFile?.absolutePath,
+            sourceTimestampMs = sourceTimestampMs ?: now
         )
         writeNoteJson(note)
         note
@@ -113,6 +116,7 @@ class NotesRepository(context: Context) {
             put("id", note.id)
             put("title", note.title)
             put("createdAtMs", note.createdAtMs)
+            put("sourceTimestampMs", note.sourceTimestampMs)
             put("languageCode", note.languageCode)
             put("audioDurationSec", note.audioDurationSec.toDouble())
             put("sourceType", note.sourceType)
@@ -157,19 +161,35 @@ class NotesRepository(context: Context) {
             }
         }
         val audioPath = obj.optString("audioFilePath", "").takeIf { it.isNotBlank() && File(it).exists() }
+        val createdMs = obj.getLong("createdAtMs")
+        val sourceName = obj.optString("sourceFileName", "").takeIf { it.isNotBlank() }
+        val sourceTs = if (obj.has("sourceTimestampMs")) {
+            obj.optLong("sourceTimestampMs", createdMs)
+        } else {
+            timestampFromFileName(sourceName) ?: createdMs
+        }
         return VoiceNote(
             id = obj.getString("id"),
             title = obj.getString("title"),
-            createdAtMs = obj.getLong("createdAtMs"),
+            createdAtMs = createdMs,
             languageCode = obj.optString("languageCode", "en"),
             audioDurationSec = obj.optDouble("audioDurationSec", 0.0).toFloat(),
             sourceType = obj.optString("sourceType", "LIVE"),
-            sourceFileName = obj.optString("sourceFileName", "").takeIf { it.isNotBlank() },
+            sourceFileName = sourceName,
             realtimeFactor = if (obj.has("realtimeFactor")) obj.optDouble("realtimeFactor").toFloat() else null,
             beamWidth = obj.optInt("beamWidth", 4),
             formattedText = obj.optString("formattedText", AsrJsonParser.formatWords(words)),
             words = words,
-            audioFilePath = audioPath
+            audioFilePath = audioPath,
+            sourceTimestampMs = sourceTs
         )
+    }
+
+    private fun timestampFromFileName(name: String?): Long? {
+        if (name.isNullOrBlank()) return null
+        val match = Regex("(20\\d{12})").find(name) ?: return null
+        return runCatching {
+            SimpleDateFormat("yyyyMMddHHmmss", Locale.US).parse(match.groupValues[1])?.time
+        }.getOrNull()
     }
 }

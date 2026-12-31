@@ -1,5 +1,6 @@
 package com.tinyasr.lab.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,11 +38,13 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -95,6 +98,7 @@ fun NotesScreen(
     onSeekNote: (VoiceNote, Float) -> Unit,
     onRenameNote: (VoiceNote, String) -> Unit,
     onDeleteNote: (String) -> Unit,
+    onToggleSort: () -> Unit,
     onGoRecord: () -> Unit,
     onCopiedMessage: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -110,8 +114,13 @@ fun NotesScreen(
         }
     }
 
+    val listed = remember(filtered, notesState.sortByOriginalTime) {
+        if (notesState.sortByOriginalTime) filtered.sortedByDescending { it.sourceTimestampMs }
+        else filtered
+    }
     val opened = notesState.openedNote
     if (opened != null) {
+        BackHandler { onCloseNote() }
         NoteDetailScreen(
             note = opened,
             searchQuery = notesState.searchQuery,
@@ -139,24 +148,38 @@ fun NotesScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        OutlinedTextField(
-            value = notesState.searchQuery,
-            onValueChange = onSearchChange,
-            placeholder = { Text("搜索转写文本与语音笔记…") },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-            trailingIcon = {
-                if (notesState.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchChange("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "清除")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = notesState.searchQuery,
+                onValueChange = onSearchChange,
+                placeholder = { Text("搜索转写文本与语音笔记…") },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (notesState.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchChange("") }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "清除")
+                        }
                     }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = notesState.sortByOriginalTime,
+                onClick = onToggleSort,
+                label = { Text("原时间") },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Sort, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
+            )
+        }
 
-        if (filtered.isEmpty()) {
+        if (listed.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -212,7 +235,7 @@ fun NotesScreen(
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(filtered, key = { it.id }) { note ->
+                items(listed, key = { it.id }) { note ->
                     val isPlayingThis = notesState.playingNoteId == note.id && notesState.isPlaying
                     VoiceNoteCard(
                         note = note,
@@ -234,7 +257,7 @@ private fun VoiceNoteCard(
     onTogglePlay: () -> Unit
 ) {
     val dateStr = remember(note.createdAtMs) {
-        SimpleDateFormat("M月d日 HH:mm", Locale.getDefault()).format(Date(note.createdAtMs))
+        SimpleDateFormat("M月d日 HH:mm", Locale.getDefault()).format(Date(note.sourceTimestampMs))
     }
 
     Surface(

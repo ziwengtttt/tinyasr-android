@@ -156,6 +156,102 @@ fun LiveScreen(
             }
         }
 
+        // Expressive Pixel Recorder-style Bottom Dock
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            shape = RoundedCornerShape(30.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 2.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Crisp tabular timer + acoustic waveform
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = formatPreciseDuration(live.elapsedSec),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = if (live.isRecording) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LiveWaveformBar(
+                        amplitudes = live.waveform,
+                        isActive = live.isRecording,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left action
+                    Box(modifier = Modifier.width(96.dp), contentAlignment = Alignment.CenterStart) {
+                        FilledTonalIconButton(
+                            onClick = onClear,
+                            enabled = !live.isRecording && !live.isFinalizing && live.hasAnyText
+                        ) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "清除")
+                        }
+                    }
+
+                    // Center expressive Record / Stop button
+                    MorphingRecordButton(
+                        isRecording = live.isRecording,
+                        enabled = !state.isInitializing && !live.isFinalizing,
+                        liveAmplitude = live.waveform.lastOrNull() ?: 0f,
+                        onClick = onToggleRecording
+                    )
+
+                    // Right actions
+                    Row(
+                        modifier = Modifier.width(96.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
+                    ) {
+                        FilledTonalIconButton(
+                            onClick = {
+                                val text = buildString {
+                                    append(live.formattedCommitted)
+                                    if (live.formattedPartial.isNotEmpty()) {
+                                        if (isNotEmpty()) append(' ')
+                                        append(live.formattedPartial)
+                                    }
+                                }
+                                copyToClipboard(context, "TinyASR 转写文本", text)
+                                onCopiedMessage("转写文本已复制")
+                            },
+                            enabled = live.hasAnyText
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "复制")
+                        }
+                        FilledTonalIconButton(
+                            onClick = {
+                                shareText(context, "TinyASR 转写文本", live.formattedCommitted)
+                            },
+                            enabled = live.formattedCommitted.isNotBlank()
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = "分享")
+                        }
+                    }
+                }
+            }
+        }
         // Main Transcript Canvas
         Surface(
             modifier = Modifier
@@ -369,101 +465,5 @@ fun LiveScreen(
             }
         }
 
-        // Expressive Pixel Recorder-style Bottom Dock
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            shape = RoundedCornerShape(30.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 2.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Crisp tabular timer + acoustic waveform
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = formatPreciseDuration(live.elapsedSec),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (live.isRecording) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    LiveWaveformBar(
-                        amplitudes = live.waveform,
-                        isActive = live.isRecording,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(34.dp)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Left action
-                    Box(modifier = Modifier.width(96.dp), contentAlignment = Alignment.CenterStart) {
-                        FilledTonalIconButton(
-                            onClick = onClear,
-                            enabled = !live.isRecording && !live.isFinalizing && live.hasAnyText
-                        ) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "清除")
-                        }
-                    }
-
-                    // Center expressive Record / Stop button
-                    MorphingRecordButton(
-                        isRecording = live.isRecording,
-                        enabled = !state.isInitializing && !live.isFinalizing,
-                        liveAmplitude = live.waveform.lastOrNull() ?: 0f,
-                        onClick = onToggleRecording
-                    )
-
-                    // Right actions
-                    Row(
-                        modifier = Modifier.width(96.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
-                    ) {
-                        FilledTonalIconButton(
-                            onClick = {
-                                val text = buildString {
-                                    append(live.formattedCommitted)
-                                    if (live.formattedPartial.isNotEmpty()) {
-                                        if (isNotEmpty()) append(' ')
-                                        append(live.formattedPartial)
-                                    }
-                                }
-                                copyToClipboard(context, "TinyASR 转写文本", text)
-                                onCopiedMessage("转写文本已复制")
-                            },
-                            enabled = live.hasAnyText
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = "复制")
-                        }
-                        FilledTonalIconButton(
-                            onClick = {
-                                shareText(context, "TinyASR 转写文本", live.formattedCommitted)
-                            },
-                            enabled = live.formattedCommitted.isNotBlank()
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = "分享")
-                        }
-                    }
-                }
-            }
-        }
     }
 }
