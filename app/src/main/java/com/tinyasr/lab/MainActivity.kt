@@ -142,6 +142,33 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
         }
     }
 
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.backfillOriginalTimes()
+        } else {
+            viewModel.showMessage("需要音频读取权限才能匹配原录音")
+        }
+    }
+
+    fun requestBackfillTimes() {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            permission
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            viewModel.backfillOriginalTimes()
+        } else {
+            audioPermissionLauncher.launch(permission)
+        }
+    }
+
     fun requireMicPermission(action: () -> Unit) {
         val granted = ContextCompat.checkSelfPermission(
             context,
@@ -337,6 +364,7 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                                 onDeleteNote = viewModel::deleteNote,
                                 onDeleteNotes = viewModel::deleteNotes,
                                 onToggleSort = viewModel::toggleNotesSort,
+                                onBackfillTimes = { requestBackfillTimes() },
                                 onGoRecord = { viewModel.selectTab(AppTab.Live) },
                                 onCopiedMessage = viewModel::showMessage
                             )

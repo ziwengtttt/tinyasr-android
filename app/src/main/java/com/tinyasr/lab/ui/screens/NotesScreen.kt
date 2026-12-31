@@ -106,6 +106,7 @@ fun NotesScreen(
     onDeleteNote: (String) -> Unit,
     onDeleteNotes: (List<String>) -> Unit,
     onToggleSort: () -> Unit,
+    onBackfillTimes: () -> Unit,
     onGoRecord: () -> Unit,
     onCopiedMessage: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -206,6 +207,9 @@ fun NotesScreen(
                     Icon(Icons.Rounded.Sort, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
             )
+            TextButton(onClick = onBackfillTimes) {
+                Text("补原时间", style = MaterialTheme.typography.labelSmall)
+            }
         }
 
         if (listed.isEmpty()) {

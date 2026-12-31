@@ -94,6 +94,10 @@ class NotesRepository(context: Context) {
         note
     }
 
+    suspend fun updateSourceTimestamp(note: VoiceNote, timeMs: Long) = withContext(Dispatchers.IO) {
+        writeNoteJson(note.copy(sourceTimestampMs = timeMs))
+    }
+
     suspend fun updateTitle(note: VoiceNote, newTitle: String): VoiceNote = withContext(Dispatchers.IO) {
         val updated = note.copy(title = newTitle.trim().ifBlank { note.title })
         writeNoteJson(updated)

@@ -3,6 +3,7 @@ package com.tinyasr.lab.ui
 import android.app.Application
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -570,6 +571,65 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateNotesSearch(query: String) {
         _uiState.update { it.copy(notes = it.notes.copy(searchQuery = query)) }
+    }
+
+    fun backfillOriginalTimes() {
+        viewModelScope.launch {
+            try {
+                val targets = _uiState.value.notes.notes.filter {
+                    it.sourceType == "FILE" && !it.sourceFileName.isNullOrBlank()
+                }
+                if (targets.isEmpty()) {
+                    showMessage("没有可补全原时间的文件笔记")
+                    return@launch
+                }
+                val byName = HashMap<String, MutableList<Long>>()
+                val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                } else {
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                }
+                appContext.contentResolver.query(
+                    collection,
+                    arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_MODIFIED),
+                    null, null, null
+                )?.use { cursor ->
+                    val nameIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                    val dateIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+                    while (cursor.moveToNext()) {
+                        if (nameIdx < 0 || dateIdx < 0) continue
+                        val name = cursor.getString(nameIdx)
+                            ?.substringBeforeLast('.')?.trim()?.lowercase() ?: continue
+                        val raw = cursor.getLong(dateIdx)
+                        if (raw <= 0L) continue
+                        val ts = if (raw in 1..100_000_000_000L) raw * 1000L else raw
+                        byName.getOrPut(name) { ArrayList() }.add(ts)
+                    }
+                }
+                var updated = 0
+                for (note in targets) {
+                    val key = note.sourceFileName!!.substringBeforeLast('.')
+                        .trim().lowercase()
+                    val candidates = byName[key] ?: continue
+                    val best = candidates.minByOrNull {
+                        kotlin.math.abs(it - note.createdAtMs)
+                    } ?: continue
+                    if (note.sourceTimestampMs != best) {
+                        notesRepository.updateSourceTimestamp(note, best)
+                        updated++
+                    }
+                }
+                val all = notesRepository.loadAll()
+                _uiState.update { it.copy(notes = it.notes.copy(notes = all)) }
+                showMessage(
+                    if (updated > 0) "已补全 $updated 条笔记的原时间" else "没有匹配到原录音"
+                )
+            } catch (_: SecurityException) {
+                showMessage("需要音频读取权限才能匹配原录音")
+            } catch (e: Exception) {
+                showMessage("补全原时间失败：${e.message}")
+            }
+        }
     }
 
     fun toggleNotesSort() {
