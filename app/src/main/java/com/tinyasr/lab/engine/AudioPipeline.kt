@@ -235,11 +235,15 @@ object AudioPipeline {
      * Decoded PCM is buffered on disk rather than in memory, so long files do not exhaust the JVM heap.
      * Returns duration in seconds.
      */
-    suspend fun decodeAudioToWav16k(context: Context, uri: Uri, outWav: File): Float = withContext(Dispatchers.IO) {
-        val rawTmp = File(outWav.parentFile, outWav.name + ".raw")
+    suspend fun decodeAudioToWav16k(
+        context: Context,
+        uri: Uri,
+        outWav: File,
+        onProgress: ((Float, Float) -> Unit)? = null
+    ): Float = withContext(Dispatchers.IO) {
         val extractor = MediaExtractor()
-        var srcRate = 0
-        var channels = 0
+        var codec: MediaCodec? = null
+        var outStream: BufferedOutputStream? = null
         try {
             extractor.setDataSource(context, uri, null)
             var trackIndex = -1
@@ -255,135 +259,155 @@ object AudioPipeline {
             }
             require(trackIndex >= 0 && format != null) { "No audio track found in selected file" }
             extractor.selectTrack(trackIndex)
-            srcRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var srcRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+            val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                format.getLong(MediaFormat.KEY_DURATION)
+            } else 0L
+            var ratio = srcRate.toDouble() / SAMPLE_RATE.toDouble()
 
-            val mime = format.getString(MediaFormat.KEY_MIME)!!
-            val codec = MediaCodec.createDecoderByType(mime)
-            codec.configure(format, null, null, 0)
-            codec.start()
+            val decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).apply {
+                configure(format, null, null, 0)
+                start()
+            }
+            codec = decoder
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
-            try {
-                FileOutputStream(rawTmp).use { out ->
-                    while (!outputDone && currentCoroutineContext().isActive) {
-                        if (!inputDone) {
-                            val inIdx = codec.dequeueInputBuffer(10_000)
-                            if (inIdx >= 0) {
-                                val inBuf = codec.getInputBuffer(inIdx)!!
-                                val sampleSize = extractor.readSampleData(inBuf, 0)
-                                if (sampleSize < 0) {
-                                    codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                    inputDone = true
-                                } else {
-                                    codec.queueInputBuffer(inIdx, 0, sampleSize, extractor.sampleTime, 0)
-                                    extractor.advance()
-                                }
-                            }
-                        }
-                        val outIdx = codec.dequeueOutputBuffer(info, 10_000)
-                        when {
-                            outIdx >= 0 -> {
-                                val outBuf = codec.getOutputBuffer(outIdx)
-                                if (outBuf != null && info.size > 0) {
-                                    val chunk = ByteArray(info.size)
-                                    outBuf.position(info.offset)
-                                    outBuf.get(chunk)
-                                    out.write(chunk)
-                                }
-                                codec.releaseOutputBuffer(outIdx, false)
-                                if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                                    outputDone = true
-                                }
-                            }
-                            outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                                val outFmt = codec.outputFormat
-                                if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
-                                    srcRate = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                                }
-                                if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
-                                    channels = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                                }
-                            }
+            var globalStart = 0L
+            var prevSample = 0f
+            var nextPos = 0.0
+            var writtenFrames = 0L
+            var outChunk = ByteArray(65536)
+            var outPos = 0
+            var lastReportNs = 0L
+            val stream = BufferedOutputStream(FileOutputStream(outWav), 1 shl 16)
+            outStream = stream
+            stream.write(ByteArray(44))
+
+            fun flushOut() {
+                if (outPos > 0) {
+                    stream.write(outChunk, 0, outPos)
+                    outPos = 0
+                }
+            }
+            fun emitSample(v: Float) {
+                val s = (v.coerceIn(-1f, 1f) * 32767f).toInt()
+                if (outPos + 2 > outChunk.size) flushOut()
+                outChunk[outPos++] = (s and 0xFF).toByte()
+                outChunk[outPos++] = ((s shr 8) and 0xFF).toByte()
+                writtenFrames++
+            }
+            fun emitWithResample(mono: FloatArray, frames: Int) {
+                val chunkEnd = globalStart + frames
+                while (true) {
+                    val floor = nextPos.toLong()
+                    if (floor + 1 >= chunkEnd) break
+                    val frac = (nextPos - floor).toFloat()
+                    val a = if (floor < globalStart) prevSample else mono[(floor - globalStart).toInt()]
+                    val b = mono[(floor + 1 - globalStart).toInt()]
+                    emitSample(a + (b - a) * frac)
+                    nextPos += ratio
+                }
+                prevSample = mono[frames - 1]
+                globalStart = chunkEnd
+            }
+
+            while (!outputDone && currentCoroutineContext().isActive) {
+                if (!inputDone) {
+                    val inIdx = decoder.dequeueInputBuffer(10_000)
+                    if (inIdx >= 0) {
+                        val inBuf = decoder.getInputBuffer(inIdx)!!
+                        val sampleSize = extractor.readSampleData(inBuf, 0)
+                        if (sampleSize < 0) {
+                            decoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            decoder.queueInputBuffer(inIdx, 0, sampleSize, extractor.sampleTime, 0)
+                            extractor.advance()
                         }
                     }
                 }
-            } finally {
-                try {
-                    codec.stop()
-                } catch (_: Exception) {
-                }
-                codec.release()
-            }
-
-            channels = channels.coerceAtLeast(1)
-            require(srcRate > 0) { "Audio format has no sample rate" }
-            val frameBytes = channels * 2
-            val totalFrames = rawTmp.length() / frameBytes
-            require(totalFrames > 0) { "Audio file contains no audio samples." }
-            val ratio = srcRate.toDouble() / SAMPLE_RATE.toDouble()
-            val outFrames = if (ratio == 1.0) totalFrames.toInt()
-            else (totalFrames / ratio).toInt().coerceAtLeast(1)
-
-            val out = BufferedOutputStream(FileOutputStream(outWav), 1 shl 16)
-            try {
-                out.write(wavHeader16BitMono(SAMPLE_RATE, outFrames * 2))
-                val buf = ByteArray(65536 - (65536 % frameBytes))
-                var globalStart = 0L
-                var prev = 0f
-                var pos = 0.0
-                var written = 0
-                val sample = ByteArray(2)
-                fun writeSample(v: Float) {
-                    val s = (v.coerceIn(-1f, 1f) * 32767f).toInt()
-                    sample[0] = (s and 0xFF).toByte()
-                    sample[1] = ((s shr 8) and 0xFF).toByte()
-                    out.write(sample)
-                }
-                FileInputStream(rawTmp).use { input ->
-                    while (true) {
-                        val read = input.read(buf)
-                        if (read <= 0) break
-                        val frames = read / frameBytes
-                        if (frames <= 0) continue
-                        val mono = FloatArray(frames)
-                        for (f in 0 until frames) {
-                            var sum = 0f
-                            for (c in 0 until channels) {
-                                val off = (f * channels + c) * 2
-                                val v = (buf[off].toInt() and 0xFF) or (buf[off + 1].toInt() shl 8)
-                                sum += v.toShort() / 32768f
+                val outIdx = decoder.dequeueOutputBuffer(info, 10_000)
+                when {
+                    outIdx >= 0 -> {
+                        val outBuf = decoder.getOutputBuffer(outIdx)
+                        if (outBuf != null && info.size > 2) {
+                            val bytes = ByteArray(info.size)
+                            outBuf.position(info.offset)
+                            outBuf.get(bytes)
+                            val sb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                            val frames = sb.remaining() / channels
+                            if (frames > 0) {
+                                val mono = FloatArray(frames)
+                                for (f in 0 until frames) {
+                                    var sum = 0f
+                                    for (c in 0 until channels) {
+                                        sum += sb.get() / 32768f
+                                    }
+                                    mono[f] = sum / channels
+                                }
+                                emitWithResample(mono, frames)
                             }
-                            mono[f] = sum / channels
+                            val now = System.nanoTime()
+                            if (now - lastReportNs > 250_000_000L) {
+                                lastReportNs = now
+                                val estimated = if (durationUs > 0L) {
+                                    (globalStart / (srcRate * durationUs / 1_000_000.0)).toFloat()
+                                } else 0f
+                                onProgress?.invoke(
+                                    estimated.coerceIn(0f, 1f),
+                                    globalStart / srcRate.toFloat()
+                                )
+                            }
                         }
-                        val chunkEnd = globalStart + frames
-                        while (written < outFrames) {
-                            val floor = pos.toLong()
-                            if (floor + 1 >= chunkEnd) break
-                            val frac = (pos - floor).toFloat()
-                            val a = if (floor < globalStart) prev else mono[(floor - globalStart).toInt()]
-                            val b = mono[(floor + 1 - globalStart).toInt()]
-                            writeSample(a + (b - a) * frac)
-                            written++
-                            pos += ratio
+                        decoder.releaseOutputBuffer(outIdx, false)
+                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                            outputDone = true
                         }
-                        prev = mono[frames - 1]
-                        globalStart = chunkEnd
+                    }
+                    outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        val outFmt = decoder.outputFormat
+                        if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                            srcRate = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        }
+                        if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                            channels = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+                        }
+                        ratio = srcRate.toDouble() / SAMPLE_RATE.toDouble()
                     }
                 }
-                while (written < outFrames) {
-                    writeSample(prev)
-                    written++
-                }
-                out.flush()
-            } finally {
-                out.close()
             }
-            outFrames / SAMPLE_RATE.toFloat()
+            require(writtenFrames > 0L) { "音频文件中没有音频数据。" }
+            val desired = (globalStart / ratio).toInt().coerceAtLeast(1)
+            while (writtenFrames < desired) {
+                emitSample(prevSample)
+            }
+            flushOut()
+            stream.close()
+            outStream = null
+
+            val dataBytes = (writtenFrames * 2L).toInt()
+            java.io.RandomAccessFile(outWav, "rw").use { raf ->
+                raf.seek(0)
+                raf.write(wavHeader16BitMono(SAMPLE_RATE, dataBytes))
+            }
+            onProgress?.invoke(1f, writtenFrames / SAMPLE_RATE.toFloat())
+            writtenFrames / SAMPLE_RATE.toFloat()
         } finally {
+            try {
+                outStream?.close()
+            } catch (_: Exception) {
+            }
+            try {
+                codec?.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                codec?.release()
+            } catch (_: Exception) {
+            }
             extractor.release()
-            rawTmp.delete()
         }
     }
 

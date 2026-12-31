@@ -833,7 +833,16 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             try {
                 val wavOut = File(appContext.cacheDir, "import_${System.currentTimeMillis()}_${batchIndex}.wav")
                 wavFile = wavOut
-                val duration = AudioPipeline.decodeAudioToWav16k(appContext, uri, wavOut)
+                val duration = AudioPipeline.decodeAudioToWav16k(appContext, uri, wavOut) { progress, decodedSec ->
+                    _uiState.update { st ->
+                        st.copy(
+                            file = st.file.copy(
+                                progress = progress.coerceIn(0f, 1f),
+                                positionSec = decodedSec
+                            )
+                        )
+                    }
+                }
                 require(duration > 0f) { "音频文件中没有音频数据。" }
                 val sourceTimestampMs = sourceTimestampForUri(uri)
 
