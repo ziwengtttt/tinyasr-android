@@ -1,7 +1,9 @@
 package com.tinyasr.lab.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,12 +33,14 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Share
@@ -98,6 +102,7 @@ fun NotesScreen(
     onSeekNote: (VoiceNote, Float) -> Unit,
     onRenameNote: (VoiceNote, String) -> Unit,
     onDeleteNote: (String) -> Unit,
+    onDeleteNotes: (List<String>) -> Unit,
     onToggleSort: () -> Unit,
     onGoRecord: () -> Unit,
     onCopiedMessage: (String) -> Unit,
@@ -118,6 +123,8 @@ fun NotesScreen(
         if (notesState.sortByOriginalTime) filtered.sortedByDescending { it.sourceTimestampMs }
         else filtered
     }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
     val opened = notesState.openedNote
     if (opened != null) {
         BackHandler { onCloseNote() }
@@ -148,7 +155,27 @@ fun NotesScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
+        if (selectedIds.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "已选 ${selectedIds.size} 项",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { selectedIds = listed.map { it.id }.toSet() }) {
+                    Text("全选")
+                }
+                TextButton(onClick = { selectedIds = emptySet() }) {
+                    Text("取消")
+                }
+                TextButton(onClick = { showDeleteDialog = true }) {
+                    Text("删除", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        } else Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -237,23 +264,60 @@ fun NotesScreen(
             ) {
                 items(listed, key = { it.id }) { note ->
                     val isPlayingThis = notesState.playingNoteId == note.id && notesState.isPlaying
+                    val inSelection = selectedIds.isNotEmpty()
+                    val selected = note.id in selectedIds
                     VoiceNoteCard(
                         note = note,
                         isPlaying = isPlayingThis,
-                        onClick = { onOpenNote(note.id) },
+                        selected = selected,
+                        selectionMode = inSelection,
+                        onClick = {
+                            if (inSelection) {
+                                selectedIds = if (selected) selectedIds - note.id else selectedIds + note.id
+                            } else {
+                                onOpenNote(note.id)
+                            }
+                        },
+                        onLongClick = { selectedIds = selectedIds + note.id },
                         onTogglePlay = { onTogglePlay(note) }
                     )
                 }
             }
         }
     }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("删除笔记") },
+            text = { Text("确定删除选中的 ${selectedIds.size} 条笔记？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteNotes(selectedIds.toList())
+                    selectedIds = emptySet()
+                    showDeleteDialog = false
+                }) {
+                    Text("删除", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VoiceNoteCard(
     note: VoiceNote,
     isPlaying: Boolean,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     onTogglePlay: () -> Unit
 ) {
     val dateStr = remember(note.createdAtMs) {
@@ -262,12 +326,13 @@ private fun VoiceNoteCard(
 
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -334,7 +399,14 @@ private fun VoiceNoteCard(
                     }
                 }
 
-                if (note.audioFilePath != null) {
+                if (selectionMode) {
+                    Icon(
+                        imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = if (selected) "已选中" else "未选中",
+                        tint = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (note.audioFilePath != null) {
                     Spacer(Modifier.width(8.dp))
                     FilledIconButton(
                         onClick = onTogglePlay,

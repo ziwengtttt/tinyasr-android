@@ -107,7 +107,7 @@ fun FileScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "支持 WAV、MP3、M4A、OGG、FLAC，也可从 Telegram / WhatsApp 等应用直接分享语音到 TinyASR。",
+                            text = "支持 WAV、MP3、M4A、OGG、FLAC，可一次选多个文件按顺序转写；也可从 Telegram / WhatsApp 等应用直接分享语音到 TinyASR。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

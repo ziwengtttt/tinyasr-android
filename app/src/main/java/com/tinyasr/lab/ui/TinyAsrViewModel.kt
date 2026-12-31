@@ -619,6 +619,24 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun deleteNotes(noteIds: List<String>) {
+        if (noteIds.isEmpty()) return
+        if (_uiState.value.notes.playingNoteId in noteIds) stopPlayback()
+        viewModelScope.launch {
+            for (id in noteIds) notesRepository.deleteNote(id)
+            val all = notesRepository.loadAll()
+            _uiState.update {
+                it.copy(
+                    notes = it.notes.copy(
+                        notes = all,
+                        openedNoteId = it.notes.openedNoteId?.takeIf { id -> id !in noteIds }
+                    )
+                )
+            }
+            showMessage("已删除 ${noteIds.size} 条笔记")
+        }
+    }
+
     fun togglePlayNote(note: VoiceNote) {
         val path = note.audioFilePath
         if (path.isNullOrBlank() || !File(path).exists()) {
@@ -759,17 +777,50 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
     fun transcribeAudioUri(uri: Uri, overrideName: String? = null) {
         if (_uiState.value.file.isTranscribing || _uiState.value.isInitializing) return
         if (_uiState.value.live.isRecording) stopLiveRecording()
-
         fileJob = viewModelScope.launch {
+            transcribeOne(uri, overrideName, 1, 1)
+        }
+    }
+
+    fun transcribeAudioUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        if (_uiState.value.file.isTranscribing || _uiState.value.isInitializing) return
+        if (uris.size == 1) {
+            transcribeAudioUri(uris[0])
+            return
+        }
+        if (_uiState.value.live.isRecording) stopLiveRecording()
+        fileJob = viewModelScope.launch {
+            var ok = 0
+            var failed = 0
+            for ((index, uri) in uris.withIndex()) {
+                if (transcribeOne(uri, null, index + 1, uris.size)) ok++ else failed++
+            }
+            _uiState.update {
+                it.copy(
+                    file = it.file.copy(isTranscribing = false, statusText = null),
+                    snackbarMessage = "批量转写完成：成功 $ok 个，失败 $failed 个"
+                )
+            }
+        }
+    }
+
+    private suspend fun transcribeOne(
+        uri: Uri,
+        overrideName: String?,
+        batchIndex: Int,
+        batchTotal: Int
+    ): Boolean {
             val fileName = overrideName ?: resolveDisplayName(uri)
             val settings = _uiState.value.settings
             val autoDetect = _uiState.value.file.autoDetectLanguage
 
+            val batchPrefix = if (batchTotal > 1) "第 $batchIndex/$batchTotal 个 · " else ""
             _uiState.update {
                 it.copy(
                     file = it.file.copy(
                         isTranscribing = true,
-                        statusText = "正在解码为 16 kHz 单声道…",
+                        statusText = batchPrefix + "正在解码为 16 kHz 单声道…",
                         progress = 0f,
                         positionSec = 0f,
                         streamingWords = emptyList(),
@@ -792,7 +843,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
 
                 if (autoDetect) {
                     _uiState.update {
-                        it.copy(file = it.file.copy(statusText = "正在检测语言（TinyLID + VAD）…"))
+                        it.copy(file = it.file.copy(statusText = batchPrefix + "正在检测语言（TinyLID + VAD）…"))
                     }
                     val candidates = ModelCatalog.packs
                         .filter { it.id in installedIds }
@@ -823,7 +874,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.update {
                     it.copy(
                         file = it.file.copy(
-                            statusText = "正在运行全上下文 Zipformer（${ModelCatalog.languageName(targetLang)}，beam=${settings.beamWidth}）…"
+                            statusText = batchPrefix + "正在运行全上下文 Zipformer（${ModelCatalog.languageName(targetLang)}，beam=${settings.beamWidth}）…"
                         )
                     )
                 }
@@ -872,9 +923,10 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                             progress = 1f,
                             result = benchmark
                         ),
-                        snackbarMessage = "转写结果已保存到笔记"
+                        snackbarMessage = if (batchTotal > 1) it.snackbarMessage else "转写结果已保存到笔记"
                     )
                 }
+                return true
             } catch (ce: CancellationException) {
                 _uiState.update {
                     it.copy(file = it.file.copy(isTranscribing = false, statusText = null))
@@ -887,8 +939,8 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                         errorBanner = "文件转写失败：${e.message}"
                     )
                 }
+                return false
             }
-        }
     }
 
     fun cancelFileTranscription() {

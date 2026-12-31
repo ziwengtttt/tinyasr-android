@@ -127,10 +127,10 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
     }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.transcribeAudioUri(uri)
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.transcribeAudioUris(uris)
         }
     }
 
@@ -335,6 +335,7 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                                 onSeekNote = { note, sec -> viewModel.seekNoteTo(note, sec) },
                                 onRenameNote = viewModel::renameNote,
                                 onDeleteNote = viewModel::deleteNote,
+                                onDeleteNotes = viewModel::deleteNotes,
                                 onToggleSort = viewModel::toggleNotesSort,
                                 onGoRecord = { viewModel.selectTab(AppTab.Live) },
                                 onCopiedMessage = viewModel::showMessage
