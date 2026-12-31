@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -516,29 +518,42 @@ private fun NoteDetailScreen(
         }
         groups
     }
-    val matchGroupRequesters = remember(wordGroups) {
-        wordGroups.filter { it.isMatch }.associate { it.start to BringIntoViewRequester() }
+    val groupChunks = remember(wordGroups) {
+        val chunks = ArrayList<ArrayList<WordGroup>>()
+        var current = ArrayList<WordGroup>()
+        var wordsInChunk = 0
+        for (group in wordGroups) {
+            val size = group.end - group.start + 1
+            if (current.isNotEmpty() && wordsInChunk + size > 60) {
+                chunks.add(current)
+                current = ArrayList()
+                wordsInChunk = 0
+            }
+            current.add(group)
+            wordsInChunk += size
+        }
+        if (current.isNotEmpty()) chunks.add(current)
+        chunks
     }
+    val listState = rememberLazyListState()
 
     LaunchedEffect(matchIndex) {
         if (matchIndex in wordMatches.indices) {
             val startWord = wordMatches[matchIndex]
-            val group = wordGroups.firstOrNull { startWord in it.start..it.end }
-            group?.let { matchGroupRequesters[it.start]?.bringIntoView() }
+            val chunkIndex = groupChunks.indexOfFirst { chunk ->
+                chunk.any { startWord in it.start..it.end }
+            }
+            if (chunkIndex >= 0) listState.animateScrollToItem(chunkIndex)
         }
     }
 
-        LazyColumn(
-            modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            stickyHeader(key = "note_header") {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
+        Column(modifier = modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -685,18 +700,21 @@ private fun NoteDetailScreen(
                 }
             }
 
-                    }
-                }
             }
 
-            // Synchronized Tap-to-Seek Interactive Transcript
-            item(key = "transcript") {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                modifier = Modifier.fillMaxWidth()
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                state = listState,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                if (note.words.isNotEmpty() && note.audioFilePath != null) {
+            if (note.words.isNotEmpty() && note.audioFilePath != null) {
+                itemsIndexed(groupChunks, key = { idx, _ -> "chunk_$idx" }) { _, chunk ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -704,7 +722,7 @@ private fun NoteDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        wordGroups.forEach { group ->
+                        chunk.forEach { group ->
                             if (group.start == group.end &&
                                 note.words[group.start].text.contains('\n')) {
                                 Spacer(modifier = Modifier.fillMaxWidth().height(6.dp))
@@ -726,13 +744,8 @@ private fun NoteDetailScreen(
                                 }
                                 val foreground = if (group.isMatch || isCurrent) Color.White
                                 else MaterialTheme.colorScheme.onSurface
-                                val requester = matchGroupRequesters[group.start]
                                 val groupModifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
-                                    .then(
-                                        if (requester != null) Modifier.bringIntoViewRequester(requester)
-                                        else Modifier
-                                    )
                                     .clickable {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         if (group.isMatch) {
@@ -767,13 +780,21 @@ private fun NoteDetailScreen(
                             }
                         }
                     }
-                } else {
-                    Text(
-                        text = note.formattedText.ifBlank { "（未检测到语音）" },
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                        modifier = Modifier.padding(10.dp)
-                    )
+                    }
                 }
+            } else {
+                item(key = "fallback") {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = note.formattedText.ifBlank { "（未检测到语音）" },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
                 }
             }
 
@@ -816,6 +837,7 @@ private fun NoteDetailScreen(
                     Icon(Icons.Rounded.Share, null, Modifier.size(16.dp))
                 }
                 }
+            }
             }
         }
 
