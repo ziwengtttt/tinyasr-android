@@ -3,6 +3,7 @@ package com.tinyasr.lab.ui
 import android.app.Application
 import android.media.MediaPlayer
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
@@ -844,7 +845,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
                 require(duration > 0f) { "音频文件中没有音频数据。" }
-                val sourceTimestampMs = sourceTimestampForUri(uri)
+                val sourceTimestampMs = sourceTimestampForUri(uri, fileName)
 
                 val targetPack = ModelCatalog.packs.first { it.id == _uiState.value.live.selectedPackId }
                 val targetLang = _uiState.value.live.selectedLangCode
@@ -1166,42 +1167,44 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
         return out
     }
 
-    private fun sourceTimestampForUri(uri: Uri): Long? {
-        return try {
-            when (uri.scheme) {
-                "file" -> uri.path?.let { path ->
-                    File(path).lastModified().takeIf { it > 0L }
-                }
-                "content" -> {
-                    var value: Long? = null
-                    appContext.contentResolver.query(
-                        uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val idx = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
-                            if (idx >= 0 && !cursor.isNull(idx)) {
-                                val raw = cursor.getLong(idx)
-                                value = if (raw in 1..100_000_000_000L) raw * 1000 else raw
-                            }
-                        }
-                    }
-                    if (value == null) {
-                        val name = resolveDisplayName(uri)
-                        val match = Regex("(20\\d{12})").find(name)
-                        if (match != null) {
-                            value = runCatching {
-                                java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US)
-                                    .parse(match.groupValues[1])?.time
-                            }.getOrNull()
-                        }
-                    }
-                    value
-                }
-                else -> null
-            }
-        } catch (_: Exception) {
-            null
+    private fun sourceTimestampForUri(uri: Uri, fallbackName: String): Long? {
+        if (uri.scheme == "file") {
+            return uri.path?.let { path -> File(path).lastModified().takeIf { it > 0L } }
         }
+        if (uri.scheme != "content") return null
+        var value: Long? = null
+        val columns = listOf(
+            MediaStore.MediaColumns.DATE_MODIFIED,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        )
+        for (column in columns) {
+            if (value != null) break
+            value = runCatching {
+                appContext.contentResolver.query(
+                    uri, arrayOf(column), null, null, null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val idx = cursor.getColumnIndex(column)
+                        if (idx >= 0 && !cursor.isNull(idx)) {
+                            val raw = cursor.getLong(idx)
+                            if (raw > 0L) {
+                                if (raw in 1..100_000_000_000L) raw * 1000 else raw
+                            } else null
+                        } else null
+                    } else null
+                }
+            }.getOrNull()
+        }
+        if (value == null) {
+            val match = Regex("(20\\d{12})").find(fallbackName)
+            if (match != null) {
+                value = runCatching {
+                    java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US)
+                        .parse(match.groupValues[1])?.time
+                }.getOrNull()
+            }
+        }
+        return value
     }
 
     private fun resolveDisplayName(uri: Uri): String {

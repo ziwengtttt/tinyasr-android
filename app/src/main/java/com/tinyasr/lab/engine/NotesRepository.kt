@@ -171,11 +171,11 @@ class NotesRepository(context: Context) {
         val audioPath = obj.optString("audioFilePath", "").takeIf { it.isNotBlank() && File(it).exists() }
         val createdMs = obj.getLong("createdAtMs")
         val sourceName = obj.optString("sourceFileName", "").takeIf { it.isNotBlank() }
-        val sourceTs = if (obj.has("sourceTimestampMs")) {
+        val fileTs = timestampFromFileName(sourceName)
+        val storedTs = if (obj.has("sourceTimestampMs")) {
             obj.optLong("sourceTimestampMs", createdMs)
-        } else {
-            timestampFromFileName(sourceName) ?: createdMs
-        }
+        } else createdMs
+        val sourceTs = fileTs ?: storedTs
         return VoiceNote(
             id = obj.getString("id"),
             title = obj.getString("title"),
