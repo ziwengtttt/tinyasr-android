@@ -813,7 +813,6 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
     ): Boolean {
             val fileName = overrideName ?: resolveDisplayName(uri)
             val settings = _uiState.value.settings
-            val autoDetect = _uiState.value.file.autoDetectLanguage
 
             val batchPrefix = if (batchTotal > 1) "第 $batchIndex/$batchTotal 个 · " else ""
             _uiState.update {
@@ -830,46 +829,16 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
 
+            var wavFile: File? = null
             try {
-                val pcm = AudioPipeline.decodeAudioToMono16k(appContext, uri)
-                require(pcm.isNotEmpty()) { "音频文件中没有音频数据。" }
+                val wavOut = File(appContext.cacheDir, "import_${System.currentTimeMillis()}_${batchIndex}.wav")
+                wavFile = wavOut
+                val duration = AudioPipeline.decodeAudioToWav16k(appContext, uri, wavOut)
+                require(duration > 0f) { "音频文件中没有音频数据。" }
                 val sourceTimestampMs = sourceTimestampForUri(uri)
 
-                val installedIds = repository.installedPackIds()
-                var detectedByLid = false
-                var lidConfidence: Float? = null
-                var targetPack: ModelPack
-                var targetLang: String
-
-                if (autoDetect) {
-                    _uiState.update {
-                        it.copy(file = it.file.copy(statusText = batchPrefix + "正在检测语言（TinyLID + VAD）…"))
-                    }
-                    val candidates = ModelCatalog.packs
-                        .filter { it.id in installedIds }
-                        .flatMap { it.languages }
-                        .distinct()
-                    val det = engine.detectLanguageForCandidates(pcm, candidates)
-                    if (det != null) {
-                        val (code, prob) = det
-                        val pack = ModelCatalog.packForLanguage(code, installedIds)
-                        if (pack != null) {
-                            targetPack = pack
-                            targetLang = code
-                            detectedByLid = true
-                            lidConfidence = prob
-                        } else {
-                            targetPack = ModelCatalog.packs.first { it.id == _uiState.value.live.selectedPackId }
-                            targetLang = _uiState.value.live.selectedLangCode
-                        }
-                    } else {
-                        targetPack = ModelCatalog.packs.first { it.id == _uiState.value.live.selectedPackId }
-                        targetLang = _uiState.value.live.selectedLangCode
-                    }
-                } else {
-                    targetPack = ModelCatalog.packs.first { it.id == _uiState.value.live.selectedPackId }
-                    targetLang = _uiState.value.live.selectedLangCode
-                }
+                val targetPack = ModelCatalog.packs.first { it.id == _uiState.value.live.selectedPackId }
+                val targetLang = _uiState.value.live.selectedLangCode
 
                 _uiState.update {
                     it.copy(
@@ -882,12 +851,12 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                 engine.ensurePackLoaded(targetPack, settings)
                 refreshModelInventory()
 
-                val benchmark = engine.transcribeFile(
+                val benchmark = engine.transcribeFileWav(
                     fileName = fileName,
-                    pcm = pcm,
+                    wavFile = wavOut,
                     langCode = targetLang,
-                    detectedByLid = detectedByLid,
-                    lidConfidence = lidConfidence,
+                    detectedByLid = false,
+                    lidConfidence = null,
                     settings = settings
                 ) { progress, posSec, words ->
                     _uiState.update {
@@ -903,14 +872,15 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
 
                 // Automatically save imported transcription to Notes so it's searchable & playable
                 notesRepository.saveNewNote(
-                    pcm = pcm,
+                    pcm = null,
                     languageCode = benchmark.languageCode,
                     sourceType = "FILE",
                     sourceFileName = benchmark.fileName,
                     realtimeFactor = benchmark.realtimeFactor,
                     beamWidth = benchmark.beamWidth,
                     words = benchmark.words,
-                    sourceTimestampMs = sourceTimestampMs
+                    sourceTimestampMs = sourceTimestampMs,
+                    audioWavFile = wavOut
                 )
                 val allNotes = notesRepository.loadAll()
 
@@ -940,6 +910,8 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
                 return false
+            } finally {
+                wavFile?.delete()
             }
     }
 

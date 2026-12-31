@@ -1,6 +1,8 @@
 package com.tinyasr.lab.engine
 
 import kotlinx.coroutines.asCoroutineDispatcher
+import java.io.File
+import java.io.FileInputStream
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
@@ -261,6 +263,98 @@ class TinyAsrEngineManager(private val repository: ModelRepository) {
             }
             val elapsedSec = (System.nanoTime() - t0) / 1e9f
             val durationSec = pcm.size / AudioPipeline.SAMPLE_RATE.toFloat()
+            onProgress(1f, durationSec, allWords.toList())
+
+            FileBenchmarkResult(
+                fileName = fileName,
+                languageCode = langCode,
+                detectedByLid = detectedByLid,
+                lidConfidence = lidConfidence,
+                words = allWords,
+                formattedText = AsrJsonParser.formatWords(allWords),
+                audioDurationSec = durationSec,
+                decodeTimeSec = elapsedSec,
+                beamWidth = settings.beamWidth,
+                paragraphingEnabled = paraActive
+            )
+        } finally {
+            TinyAsrNative.nativeFileFree(fHandle)
+        }
+    }
+
+    suspend fun transcribeFileWav(
+        fileName: String,
+        wavFile: File,
+        langCode: String,
+        detectedByLid: Boolean,
+        lidConfidence: Float?,
+        settings: EngineSettings,
+        onProgress: (progress: Float, positionSec: Float, partialWords: List<WordToken>) -> Unit
+    ): FileBenchmarkResult = withContext(nativeDispatcher) {
+        require(asrHandle != 0L) { "No ASR model loaded" }
+        val t0 = System.nanoTime()
+        val fHandle = TinyAsrNative.nativeFileNew(asrHandle, langCode, settings.beamWidth)
+        try {
+            val ctx = settings.contextBiasing
+            if (ctx.isActive) {
+                TinyAsrNative.nativeFileSetContext(
+                    fHandle,
+                    ctx.title.ifBlank { null },
+                    ctx.description.ifBlank { null },
+                    ctx.caption.ifBlank { null },
+                    ctx.score
+                )
+            }
+
+            val totalFrames = ((wavFile.length() - 44L).coerceAtLeast(0L) / 2L).toInt()
+            val durationSec = totalFrames / AudioPipeline.SAMPLE_RATE.toFloat()
+            val allWords = mutableListOf<WordToken>()
+            val readBuf = ByteArray(64 * 1024)
+            var framesDone = 0
+            FileInputStream(wavFile).use { input ->
+                var skipped = 0L
+                while (skipped < 44L) {
+                    val n = input.skip(44L - skipped)
+                    if (n <= 0L) break
+                    skipped += n
+                }
+                while (framesDone < totalFrames) {
+                    val want = minOf(readBuf.size, (totalFrames - framesDone) * 2)
+                    var got = 0
+                    while (got < want) {
+                        val n = input.read(readBuf, got, want - got)
+                        if (n <= 0) break
+                        got += n
+                    }
+                    if (got < 2) break
+                    val frames = got / 2
+                    val chunk = FloatArray(frames)
+                    for (i in 0 until frames) {
+                        val v = (readBuf[2 * i].toInt() and 0xFF) or (readBuf[2 * i + 1].toInt() shl 8)
+                        chunk[i] = v.toShort() / 32768f
+                    }
+                    TinyAsrNative.nativeFilePush(fHandle, chunk, 0, frames)
+                    framesDone += frames
+                    while (true) {
+                        val piece = TinyAsrNative.nativeFileNext(fHandle) ?: break
+                        val parsed = AsrJsonParser.parseWordListJson(piece)
+                        if (parsed.isNotEmpty()) allWords += parsed
+                    }
+                    val progress = if (totalFrames > 0) framesDone.toFloat() / totalFrames else 0f
+                    onProgress(
+                        progress.coerceIn(0f, 1f),
+                        framesDone / AudioPipeline.SAMPLE_RATE.toFloat(),
+                        allWords.toList()
+                    )
+                }
+            }
+            TinyAsrNative.nativeFileFinish(fHandle)
+            while (true) {
+                val piece = TinyAsrNative.nativeFileNext(fHandle) ?: break
+                val parsed = AsrJsonParser.parseWordListJson(piece)
+                if (parsed.isNotEmpty()) allWords += parsed
+            }
+            val elapsedSec = (System.nanoTime() - t0) / 1e9f
             onProgress(1f, durationSec, allWords.toList())
 
             FileBenchmarkResult(

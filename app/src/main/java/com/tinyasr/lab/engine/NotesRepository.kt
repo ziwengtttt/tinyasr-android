@@ -49,20 +49,28 @@ class NotesRepository(context: Context) {
         beamWidth: Int = 4,
         words: List<WordToken>,
         customTitle: String? = null,
-        sourceTimestampMs: Long? = null
+        sourceTimestampMs: Long? = null,
+        audioWavFile: File? = null
     ): VoiceNote = withContext(Dispatchers.IO) {
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         val formattedText = AsrJsonParser.formatWords(words).trim()
-        val durationSec = if (pcm != null && pcm.isNotEmpty()) {
-            pcm.size / AudioPipeline.SAMPLE_RATE.toFloat()
-        } else {
-            words.maxOfOrNull { it.end } ?: 0f
+        val wavFrames = if (audioWavFile != null && audioWavFile.exists()) {
+            ((audioWavFile.length() - 44L).coerceAtLeast(0L) / 2L)
+        } else 0L
+        val durationSec = when {
+            wavFrames > 0L -> wavFrames / AudioPipeline.SAMPLE_RATE.toFloat()
+            pcm != null && pcm.isNotEmpty() -> pcm.size / AudioPipeline.SAMPLE_RATE.toFloat()
+            else -> words.maxOfOrNull { it.end } ?: 0f
         }
 
-        val audioFile = if (pcm != null && pcm.isNotEmpty()) {
-            audioFileFor(id).also { AudioPipeline.savePcmAsWav(it, pcm) }
-        } else null
+        val audioFile = when {
+            audioWavFile != null && audioWavFile.exists() ->
+                audioFileFor(id).also { audioWavFile.copyTo(it, overwrite = true) }
+            pcm != null && pcm.isNotEmpty() ->
+                audioFileFor(id).also { AudioPipeline.savePcmAsWav(it, pcm) }
+            else -> null
+        }
 
         val title = customTitle?.takeIf { it.isNotBlank() }
             ?: generateTitle(formattedText, sourceFileName, now)
