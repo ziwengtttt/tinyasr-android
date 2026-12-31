@@ -42,7 +42,7 @@ data class LiveUiState(
     val isFinalizing: Boolean = false,
     val autoDetectLanguage: Boolean = false,
     val selectedPackId: String = ModelCatalog.DEFAULT_PACK_ID,
-    val selectedLangCode: String = "en",
+    val selectedLangCode: String = "zh-Hans",
     val activeSessionLang: String? = null,
     val lidDetectedNote: String? = null,
     val committedWords: List<WordToken> = emptyList(),
@@ -170,14 +170,21 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             val defaultPack = ModelCatalog.packs.first { it.id == ModelCatalog.DEFAULT_PACK_ID }
             engine.ensurePackLoaded(defaultPack, settings)
             refreshModelInventory()
-            _uiState.update {
-                it.copy(
+            _uiState.update { state ->
+                val language = if (defaultPack.languages.any {
+                        it.equals(state.live.selectedLangCode, ignoreCase = true)
+                    }) state.live.selectedLangCode else defaultPack.languages.first()
+                state.copy(
                     isInitializing = false,
                     engineVersion = engine.engineVersion,
                     bigCoreCount = engine.bigCoreCount,
                     activeThreads = engine.activeThreads,
                     loadedChunkMs = engine.loadedChunkMs,
-                    live = it.live.copy(hasLastRecording = lastRecordingFile.exists())
+                    live = state.live.copy(
+                        selectedPackId = defaultPack.id,
+                        selectedLangCode = language,
+                        hasLastRecording = lastRecordingFile.exists()
+                    )
                 )
             }
             pendingSharedUri?.let { uri ->
@@ -211,7 +218,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 currentTab = AppTab.Tools,
                 toolsSubTab = ToolsSubTab.File,
-                file = it.file.copy(autoDetectLanguage = true)
+                file = it.file.copy(autoDetectLanguage = false)
             )
         }
         transcribeAudioUri(uri)
