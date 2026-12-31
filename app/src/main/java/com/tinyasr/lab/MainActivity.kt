@@ -70,7 +70,6 @@ import com.tinyasr.lab.ui.ToolsSubTab
 import com.tinyasr.lab.ui.components.EngineSettingsSheet
 import com.tinyasr.lab.ui.components.LanguagePickerSheet
 import com.tinyasr.lab.ui.screens.LiveScreen
-import com.tinyasr.lab.ui.screens.ModelsScreen
 import com.tinyasr.lab.ui.screens.NotesScreen
 import com.tinyasr.lab.ui.screens.ToolsScreen
 import com.tinyasr.lab.ui.theme.TinyAsrTheme
@@ -172,7 +171,6 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                         AppTab.Live -> "TinyASR"
                         AppTab.Notes -> "语音笔记"
                         AppTab.Tools -> "导入与识别"
-                        AppTab.Models -> "离线模型"
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -245,12 +243,6 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                     onClick = { viewModel.selectTab(AppTab.Tools) },
                     icon = { Icon(Icons.Rounded.AudioFile, contentDescription = "导入") },
                     label = { Text("导入") }
-                )
-                NavigationBarItem(
-                    selected = state.currentTab == AppTab.Models,
-                    onClick = { viewModel.selectTab(AppTab.Models) },
-                    icon = { Icon(Icons.Rounded.CloudDone, contentDescription = "模型") },
-                    label = { Text("模型") }
                 )
             }
         },
@@ -365,14 +357,6 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                                 onUseDetectedLanguage = viewModel::jumpToLiveWithDetectedLanguage,
                                 onCopiedMessage = viewModel::showMessage
                             )
-                            AppTab.Models -> ModelsScreen(
-                                state = state,
-                                onSearchChange = viewModel::updateModelSearch,
-                                onDownloadPack = viewModel::downloadModelPack,
-                                onCancelDownload = viewModel::cancelModelDownload,
-                                onDeletePack = viewModel::deleteModelPack,
-                                onActivatePack = viewModel::activateModelPack
-                            )
                         }
                     }
                 }
@@ -388,7 +372,6 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
             autoDetectEnabled = state.live.autoDetectLanguage,
             onSelectAutoDetect = { viewModel.setLiveAutoDetect(true) },
             onSelectLanguage = { pack, lang -> viewModel.selectLiveLanguage(pack, lang) },
-            onOpenModelsTab = { viewModel.selectTab(AppTab.Models) },
             onDismiss = { showLanguageSheet = false }
         )
     }

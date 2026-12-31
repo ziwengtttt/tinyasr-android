@@ -318,7 +318,6 @@ fun LanguagePickerSheet(
     autoDetectEnabled: Boolean,
     onSelectAutoDetect: () -> Unit,
     onSelectLanguage: (ModelPack, String) -> Unit,
-    onOpenModelsTab: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -349,12 +348,6 @@ fun LanguagePickerSheet(
                     text = "识别语言",
                     style = MaterialTheme.typography.titleLarge
                 )
-                TextButton(onClick = {
-                    onDismiss()
-                    onOpenModelsTab()
-                }) {
-                    Text("浏览 75 种")
-                }
             }
 
             ListItem(

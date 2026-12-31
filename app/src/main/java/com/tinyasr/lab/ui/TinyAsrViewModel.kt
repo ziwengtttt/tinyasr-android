@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class AppTab { Live, Notes, Tools, Models }
+enum class AppTab { Live, Notes, Tools }
 enum class ToolsSubTab { File, Detect }
 
 data class LiveUiState(
@@ -1032,14 +1032,7 @@ class TinyAsrViewModel(application: Application) : AndroidViewModel(application)
             selectTab(AppTab.Live)
             showMessage("已切换到 ${ModelCatalog.languageName(matchedCode)}")
         } else {
-            val availablePack = ModelCatalog.anyPackForLanguage(langCode)
-            if (availablePack != null) {
-                selectTab(AppTab.Models)
-                updateModelSearch(ModelCatalog.languageName(langCode))
-                showMessage("请下载 ${availablePack.displayName} 以转写 ${ModelCatalog.languageName(langCode)}")
-            } else {
-                showMessage("还没有适用于 $langCode 的语音识别包")
-            }
+            showMessage("当前仅内置中文模型，${ModelCatalog.languageName(langCode)} 未安装")
         }
     }
 

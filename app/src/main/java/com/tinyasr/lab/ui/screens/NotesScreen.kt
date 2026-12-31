@@ -198,6 +198,7 @@ fun NotesScreen(
     notesState.openedNote?.let { opened ->
         NoteDetailSheet(
             note = opened,
+            searchQuery = notesState.searchQuery,
             isPlaying = notesState.playingNoteId == opened.id && notesState.isPlaying,
             playbackPosSec = if (notesState.playingNoteId == opened.id) notesState.playbackPositionSec else 0f,
             playbackDurationSec = if (notesState.playingNoteId == opened.id && notesState.playbackDurationSec > 0f) {
@@ -337,6 +338,7 @@ private fun VoiceNoteCard(
 @Composable
 private fun NoteDetailSheet(
     note: VoiceNote,
+    searchQuery: String,
     isPlaying: Boolean,
     playbackPosSec: Float,
     playbackDurationSec: Float,
@@ -353,6 +355,36 @@ private fun NoteDetailSheet(
     var showRenameDialog by remember { mutableStateOf(false) }
     var draftTitle by remember(note.title) { mutableStateOf(note.title) }
 
+    val query = searchQuery.trim()
+    val wordMatches = remember(note.words, query) {
+        val normalized = query.filterNot { it.isWhitespace() }.lowercase()
+        val result = ArrayList<Int>()
+        if (normalized.isNotEmpty()) {
+            val text = StringBuilder()
+            val owners = ArrayList<Int>()
+            note.words.forEachIndexed { index, word ->
+                word.text.filterNot { it.isWhitespace() }.lowercase().forEach { ch ->
+                    text.append(ch)
+                    owners.add(index)
+                }
+            }
+            val haystack = text.toString()
+            var from = 0
+            while (from <= haystack.length - normalized.length) {
+                val pos = haystack.indexOf(normalized, from)
+                if (pos < 0) break
+                val wordIndex = owners.getOrNull(pos)
+                if (wordIndex != null && (result.isEmpty() || result.last() != wordIndex)) {
+                    result.add(wordIndex)
+                }
+                from = pos + 1
+            }
+        }
+        result
+    }
+    var matchIndex by remember(note.id, query, wordMatches) { mutableStateOf(-1) }
+    val matchedWords = remember(wordMatches) { wordMatches.toSet() }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -363,9 +395,9 @@ private fun NoteDetailSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -375,7 +407,10 @@ private fun NoteDetailSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = note.title,
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     val meta = buildString {
                         append(ModelCatalog.languageName(note.languageCode))
@@ -391,39 +426,41 @@ private fun NoteDetailSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = { showRenameDialog = true }) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "重命名笔记")
+                IconButton(onClick = { showRenameDialog = true }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Rounded.Edit, contentDescription = "重命名笔记", modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onDelete) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
                     Icon(
                         Icons.Rounded.DeleteOutline,
                         contentDescription = "删除笔记",
-                        tint = MaterialTheme.colorScheme.error
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
             if (note.audioFilePath != null) {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilledIconButton(
                             onClick = onTogglePlay,
                             shape = CircleShape,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(38.dp)
                         ) {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (isPlaying) "暂停" else "播放"
+                                contentDescription = if (isPlaying) "暂停" else "播放",
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
@@ -432,7 +469,8 @@ private fun NoteDetailSheet(
                             Slider(
                                 value = playbackPosSec.coerceIn(0f, maxDur),
                                 onValueChange = { onSeek(it) },
-                                valueRange = 0f..maxDur
+                                valueRange = 0f..maxDur,
+                                modifier = Modifier.height(26.dp)
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -444,8 +482,8 @@ private fun NoteDetailSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "点任意词可跳转播放",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "点词跳转",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
@@ -459,9 +497,54 @@ private fun NoteDetailSheet(
                 }
             }
 
+            if (query.isNotEmpty()) {
+                val matchLabel = when {
+                    wordMatches.isEmpty() -> "未找到「$query」"
+                    matchIndex in wordMatches.indices -> "匹配 ${matchIndex + 1}/${wordMatches.size}"
+                    else -> "找到 ${wordMatches.size} 处"
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = matchLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    val enabledColor = MaterialTheme.colorScheme.primary
+                    val disabledColor = MaterialTheme.colorScheme.outline
+                    Text(
+                        text = "上一个",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (wordMatches.isNotEmpty()) enabledColor else disabledColor,
+                        modifier = Modifier
+                            .clickable(enabled = wordMatches.isNotEmpty()) {
+                                val target = if (matchIndex <= 0) wordMatches.size - 1 else matchIndex - 1
+                                matchIndex = target
+                                onSeek(note.words[wordMatches[target]].start)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                    Text(
+                        text = "下一个",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (wordMatches.isNotEmpty()) enabledColor else disabledColor,
+                        modifier = Modifier
+                            .clickable(enabled = wordMatches.isNotEmpty()) {
+                                val target = if (matchIndex < 0 || matchIndex >= wordMatches.size - 1) 0 else matchIndex + 1
+                                matchIndex = target
+                                onSeek(note.words[wordMatches[target]].start)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
             // Synchronized Tap-to-Seek Interactive Transcript
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -469,37 +552,46 @@ private fun NoteDetailSheet(
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        note.words.forEach { w ->
+                        note.words.forEachIndexed { index, w ->
                             if (w.text.contains('\n')) {
-                                Spacer(modifier = Modifier.fillMaxWidth().height(8.dp))
+                                Spacer(modifier = Modifier.fillMaxWidth().height(6.dp))
                             } else if (w.text.isNotBlank()) {
                                 val isCurrent = playbackPosSec > 0f &&
                                     playbackPosSec >= w.start - 0.05f &&
                                     playbackPosSec <= w.end + 0.15f
+                                val isMatch = index in matchedWords
+                                val isActiveMatch = matchIndex in wordMatches.indices &&
+                                    wordMatches[matchIndex] == index
+                                val highlighted = isCurrent || isActiveMatch
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = when {
+                                        highlighted -> MaterialTheme.colorScheme.primaryContainer
+                                        isMatch -> MaterialTheme.colorScheme.secondaryContainer
+                                        else -> MaterialTheme.colorScheme.surfaceContainerLowest
+                                    },
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(5.dp))
                                         .clickable {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            if (isMatch) matchIndex = wordMatches.indexOf(index)
                                             onSeek(w.start)
                                         }
                                 ) {
                                     Text(
                                         text = w.text,
-                                        style = MaterialTheme.typography.bodyLarge.copy(
-                                            fontSize = 18.sp,
-                                            fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = 14.sp,
+                                            lineHeight = 19.sp,
+                                            fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal
                                         ),
-                                        color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer
                                         else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp)
                                     )
                                 }
                             }
@@ -508,8 +600,8 @@ private fun NoteDetailSheet(
                 } else {
                     Text(
                         text = note.formattedText.ifBlank { "（未检测到语音）" },
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 27.sp),
-                        modifier = Modifier.padding(18.dp)
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                        modifier = Modifier.padding(10.dp)
                     )
                 }
             }
@@ -523,7 +615,8 @@ private fun NoteDetailSheet(
                         copyToClipboard(context, note.title, note.formattedText)
                         onCopiedMessage("文本已复制")
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Icon(Icons.Rounded.ContentCopy, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -535,7 +628,8 @@ private fun NoteDetailSheet(
                         onCopiedMessage("SRT 字幕已复制")
                     },
                     enabled = note.words.isNotEmpty(),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Icon(Icons.Rounded.Subtitles, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
