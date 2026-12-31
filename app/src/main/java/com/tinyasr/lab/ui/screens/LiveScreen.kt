@@ -71,10 +71,8 @@ import java.util.Locale
 fun LiveScreen(
     state: MainUiState,
     onToggleRecording: () -> Unit,
-    onOpenLanguagePicker: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleTimestamps: () -> Unit,
-    onEnableAutoDetect: () -> Unit,
     onGoImport: () -> Unit,
     onClear: () -> Unit,
     onOpenSavedNote: (String) -> Unit,
@@ -107,33 +105,6 @@ fun LiveScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AssistChip(
-                    onClick = onOpenLanguagePicker,
-                    enabled = !live.isRecording,
-                    label = {
-                        val label = if (live.autoDetectLanguage) {
-                            "自动（TinyLID）"
-                        } else {
-                            ModelCatalog.languageName(live.selectedLangCode)
-                        }
-                        Text(label, maxLines = 1)
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (live.autoDetectLanguage) Icons.Rounded.AutoAwesome else Icons.Rounded.GraphicEq,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                )
-
                 FilterChip(
                     selected = live.showTimestamps,
                     onClick = onToggleTimestamps,
@@ -322,15 +293,6 @@ fun LiveScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                if (!live.autoDetectLanguage) {
-                                    AssistChip(
-                                        onClick = onEnableAutoDetect,
-                                        label = { Text("自动检测语言") },
-                                        leadingIcon = {
-                                            Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp))
-                                        }
-                                    )
-                                }
                                 AssistChip(
                                     onClick = onGoImport,
                                     label = { Text("转写音频文件") },

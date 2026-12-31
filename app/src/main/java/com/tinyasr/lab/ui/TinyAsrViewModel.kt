@@ -85,7 +85,7 @@ data class FileUiState(
     val statusText: String? = null,
     val progress: Float = 0f,
     val positionSec: Float = 0f,
-    val autoDetectLanguage: Boolean = true,
+    val autoDetectLanguage: Boolean = false,
     val streamingWords: List<WordToken> = emptyList(),
     val result: FileBenchmarkResult? = null,
     val showTimestamps: Boolean = false

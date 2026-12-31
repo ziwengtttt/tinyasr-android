@@ -68,7 +68,6 @@ import com.tinyasr.lab.ui.AppTab
 import com.tinyasr.lab.ui.TinyAsrViewModel
 import com.tinyasr.lab.ui.ToolsSubTab
 import com.tinyasr.lab.ui.components.EngineSettingsSheet
-import com.tinyasr.lab.ui.components.LanguagePickerSheet
 import com.tinyasr.lab.ui.screens.LiveScreen
 import com.tinyasr.lab.ui.screens.NotesScreen
 import com.tinyasr.lab.ui.screens.ToolsScreen
@@ -113,7 +112,6 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var showLanguageSheet by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var pendingMicAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
@@ -170,7 +168,7 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                     val headerTitle = when (state.currentTab) {
                         AppTab.Live -> "TinyASR"
                         AppTab.Notes -> "语音笔记"
-                        AppTab.Tools -> "导入与识别"
+                        AppTab.Tools -> "导入音频"
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -318,10 +316,8 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                             AppTab.Live -> LiveScreen(
                                 state = state,
                                 onToggleRecording = { requireMicPermission(viewModel::toggleLiveRecording) },
-                                onOpenLanguagePicker = { showLanguageSheet = true },
                                 onOpenSettings = { showSettingsSheet = true },
                                 onToggleTimestamps = viewModel::toggleLiveTimestamps,
-                                onEnableAutoDetect = { viewModel.setLiveAutoDetect(true) },
                                 onGoImport = {
                                     viewModel.selectTab(AppTab.Tools)
                                     viewModel.selectToolsSubTab(ToolsSubTab.File)
@@ -344,17 +340,10 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                             )
                             AppTab.Tools -> ToolsScreen(
                                 state = state,
-                                onSelectSubTab = viewModel::selectToolsSubTab,
                                 onPickAudioFile = { filePickerLauncher.launch(arrayOf("audio/*")) },
                                 onTranscribeLastRecording = viewModel::transcribeLastRecording,
-                                onToggleFileAutoDetect = viewModel::setFileAutoDetect,
                                 onToggleFileTimestamps = viewModel::toggleFileTimestamps,
                                 onCancelFile = viewModel::cancelFileTranscription,
-                                onToggleLidRecord = { requireMicPermission(viewModel::toggleLidRecording) },
-                                onPickFileForLid = { lidFilePickerLauncher.launch(arrayOf("audio/*")) },
-                                onToggleLidExact = viewModel::setLidExactMode,
-                                onToggleLidRestrict = viewModel::setLidRestrictToInstalled,
-                                onUseDetectedLanguage = viewModel::jumpToLiveWithDetectedLanguage,
                                 onCopiedMessage = viewModel::showMessage
                             )
                         }
@@ -362,18 +351,6 @@ fun TinyAsrApp(viewModel: TinyAsrViewModel) {
                 }
             }
         }
-    }
-
-    if (showLanguageSheet) {
-        LanguagePickerSheet(
-            installedPackIds = state.models.installedPackIds,
-            selectedPackId = state.live.selectedPackId,
-            selectedLangCode = state.live.selectedLangCode,
-            autoDetectEnabled = state.live.autoDetectLanguage,
-            onSelectAutoDetect = { viewModel.setLiveAutoDetect(true) },
-            onSelectLanguage = { pack, lang -> viewModel.selectLiveLanguage(pack, lang) },
-            onDismiss = { showLanguageSheet = false }
-        )
     }
 
     if (showSettingsSheet) {

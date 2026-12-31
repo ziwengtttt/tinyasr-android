@@ -56,7 +56,6 @@ fun FileScreen(
     state: MainUiState,
     onPickAudioFile: () -> Unit,
     onTranscribeLastRecording: () -> Unit,
-    onToggleAutoDetect: (Boolean) -> Unit,
     onToggleTimestamps: () -> Unit,
     onCancel: () -> Unit,
     onCopiedMessage: (String) -> Unit,
@@ -119,14 +118,6 @@ fun FileScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(
-                        selected = fileState.autoDetectLanguage,
-                        onClick = { onToggleAutoDetect(!fileState.autoDetectLanguage) },
-                        label = { Text("自动检测（TinyLID）") },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp))
-                        }
-                    )
                     FilterChip(
                         selected = fileState.showTimestamps,
                         onClick = onToggleTimestamps,
